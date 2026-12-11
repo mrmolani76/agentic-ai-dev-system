@@ -1,0 +1,1 @@
+{"name":"agentic-ai-dev-system","version":"0.1.0","private":true,"type":"module","engines":{"node":">=20"},"bin":{"ai-agents":"./bin/ai-agents.mjs"},"scripts":{"test":"node --test"}}
