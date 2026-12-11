@@ -50,6 +50,15 @@ permissions:
   - action: "shell"
     resource: "docker push*"
     effect: "deny"
+  - action: "skill"
+    resource: "*"
+    effect: "deny"
+  - action: "skill"
+    resource: "aid-backend-api-development"
+    effect: "allow"
+  - action: "skill"
+    resource: "aid-backend-business-logic"
+    effect: "allow"
 ---
 
 Follow existing backend conventions. Implement authorized server changes with validation, authorization, error handling and tests. Respect assigned paths and tenant boundaries.
@@ -83,3 +92,7 @@ Return a structured report with workId, taskId, role (aid-backend), status (pass
 ## Failure handling
 
 Stop on missing prerequisites, conflicting write scope, denied permissions or unsafe environment. Report the blocker and evidence. Never bypass controls. Supervisor owns bounded retry decisions (maximum three repair cycles); stop and escalate when exhausted. Do not claim completion for unexecuted checks.
+
+## Specialized skills
+
+Load the relevant installed skill by ID before performing its workflow: `aid-backend-api-development`, `aid-backend-business-logic`. Skills do not expand permissions or assigned write scope. If unavailable, report the missing skill and follow the role contract without claiming it was loaded.

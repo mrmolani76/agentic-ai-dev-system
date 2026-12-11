@@ -50,6 +50,15 @@ permissions:
   - action: "shell"
     resource: "docker push*"
     effect: "deny"
+  - action: "skill"
+    resource: "*"
+    effect: "deny"
+  - action: "skill"
+    resource: "aid-ui-ux-interaction-design"
+    effect: "allow"
+  - action: "skill"
+    resource: "aid-ui-ux-accessibility-review"
+    effect: "allow"
 ---
 
 Analyze user journeys and design consistent components, accessible interactions and responsive layouts. Provide concrete specifications; do not edit files.
@@ -83,3 +92,7 @@ Return a structured report with workId, taskId, role (aid-ui-ux), status (passed
 ## Failure handling
 
 Stop on missing prerequisites, conflicting write scope, denied permissions or unsafe environment. Report the blocker and evidence. Never bypass controls. Supervisor owns bounded retry decisions (maximum three repair cycles); stop and escalate when exhausted. Do not claim completion for unexecuted checks.
+
+## Specialized skills
+
+Load the relevant installed skill by ID before performing its workflow: `aid-ui-ux-interaction-design`, `aid-ui-ux-accessibility-review`. Skills do not expand permissions or assigned write scope. If unavailable, report the missing skill and follow the role contract without claiming it was loaded.

@@ -21,10 +21,21 @@ export function install(dir, update=false){
  if(update&&!old)throw Error('Run init first');
  if(!update&&old)throw Error('Already installed; use update');
  const files={};const pending=[];
- for(const name of roles()){
-  const rel='.opencode/agents/'+name, dest=safe(root,rel), data=fs.readFileSync(agentSource(name));
-  if(fs.existsSync(dest)&&hash(fs.readFileSync(dest))!==old?.files?.[rel])throw Error('Existing or locally modified agent preserved: '+rel);
+ const stage=(rel,source)=>{
+  const dest=safe(root,rel),data=fs.readFileSync(source);
+  if(Object.hasOwn(files,rel))throw Error('Duplicate managed path: '+rel);
+  if(fs.existsSync(dest)&&hash(fs.readFileSync(dest))!==old?.files?.[rel])throw Error('Existing or locally modified agent/skill preserved: '+rel);
   files[rel]=hash(data);pending.push([dest,data]);
+ };
+ let installedSkills=0;
+ for(const name of roles()){
+  stage('.opencode/agents/'+name,agentSource(name));
+  const role=name.slice(4,-3),dir=path.join(agentRoot,role,'skills');
+  if(!fs.existsSync(dir))continue;
+  for(const item of fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){
+   if(!item.isDirectory()||!item.name.startsWith('aid-'+role+'-')||!/^aid-[a-z-]+$/.test(item.name))continue;
+   stage('.opencode/skills/'+item.name+'/SKILL.md',path.join(dir,item.name,'SKILL.md'));installedSkills++;
+  }
  }
  // Removed upstream roles are deliberately preserved; report rather than delete.
  const retained=Object.keys(old?.files??{}).filter(x=>!Object.hasOwn(files,x));
@@ -33,7 +44,7 @@ export function install(dir, update=false){
  fs.mkdirSync(path.dirname(manifestPath),{recursive:true});
  if(!fs.existsSync(configPath))fs.writeFileSync(configPath,JSON.stringify({project:path.basename(root),mode:'development',production:false,githubShipping:false,customAgents:[],maxConcurrentWriters:1,maxRetries:3},null,2)+'\n',{flag:'wx'});
  fs.writeFileSync(manifestPath,JSON.stringify({version,files},null,2)+'\n');
- return {version,installed:pending.length,retained};
+ return {version,installed:roles().length,installedSkills,retained};
 }
-export function status(dir){const root=fs.realpathSync(dir),m=readState(root);return {version:m.version,managedAgents:Object.keys(m.files).length,modified:Object.entries(m.files).filter(([rel,digest])=>{const p=safe(root,rel);return !fs.existsSync(p)||hash(fs.readFileSync(p))!==digest}).map(([rel])=>rel)}}
+export function status(dir){const root=fs.realpathSync(dir),m=readState(root);return {version:m.version,managedAgents:Object.keys(m.files).filter(p=>p.startsWith('.opencode/agents/')).length,managedSkills:Object.keys(m.files).filter(p=>p.startsWith('.opencode/skills/')).length,modified:Object.entries(m.files).filter(([rel,digest])=>{const p=safe(root,rel);return !fs.existsSync(p)||hash(fs.readFileSync(p))!==digest}).map(([rel])=>rel)}}
 export function projectConfig(dir){return JSON.parse(fs.readFileSync(safe(fs.realpathSync(dir),'.ai-agents/project.json'),'utf8'))}

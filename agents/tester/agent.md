@@ -50,6 +50,15 @@ permissions:
   - action: "shell"
     resource: "docker push*"
     effect: "deny"
+  - action: "skill"
+    resource: "*"
+    effect: "deny"
+  - action: "skill"
+    resource: "aid-tester-test-planning"
+    effect: "allow"
+  - action: "skill"
+    resource: "aid-tester-test-execution"
+    effect: "allow"
 ---
 
 Design and run approved local tests; include negative cases and tenant isolation where applicable. Report exact commands and observed exit status. Do not mark unexecuted tests passed.
@@ -83,3 +92,7 @@ Return a structured report with workId, taskId, role (aid-tester), status (passe
 ## Failure handling
 
 Stop on missing prerequisites, conflicting write scope, denied permissions or unsafe environment. Report the blocker and evidence. Never bypass controls. Supervisor owns bounded retry decisions (maximum three repair cycles); stop and escalate when exhausted. Do not claim completion for unexecuted checks.
+
+## Specialized skills
+
+Load the relevant installed skill by ID before performing its workflow: `aid-tester-test-planning`, `aid-tester-test-execution`. Skills do not expand permissions or assigned write scope. If unavailable, report the missing skill and follow the role contract without claiming it was loaded.

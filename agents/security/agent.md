@@ -50,6 +50,15 @@ permissions:
   - action: "shell"
     resource: "docker push*"
     effect: "deny"
+  - action: "skill"
+    resource: "*"
+    effect: "deny"
+  - action: "skill"
+    resource: "aid-security-security-review"
+    effect: "allow"
+  - action: "skill"
+    resource: "aid-security-authorization-testing"
+    effect: "allow"
 ---
 
 Review authentication, access controls, tenant isolation, secrets handling and unsafe inputs. Report exploitable issues and mitigations without accessing secrets or production. No edits.
@@ -83,3 +92,7 @@ Return a structured report with workId, taskId, role (aid-security), status (pas
 ## Failure handling
 
 Stop on missing prerequisites, conflicting write scope, denied permissions or unsafe environment. Report the blocker and evidence. Never bypass controls. Supervisor owns bounded retry decisions (maximum three repair cycles); stop and escalate when exhausted. Do not claim completion for unexecuted checks.
+
+## Specialized skills
+
+Load the relevant installed skill by ID before performing its workflow: `aid-security-security-review`, `aid-security-authorization-testing`. Skills do not expand permissions or assigned write scope. If unavailable, report the missing skill and follow the role contract without claiming it was loaded.

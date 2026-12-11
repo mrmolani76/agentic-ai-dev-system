@@ -89,6 +89,15 @@ permissions:
   - action: "shell"
     resource: "docker push*"
     effect: "deny"
+  - action: "skill"
+    resource: "*"
+    effect: "deny"
+  - action: "skill"
+    resource: "aid-supervisor-task-orchestration"
+    effect: "allow"
+  - action: "skill"
+    resource: "aid-supervisor-verification-gates"
+    effect: "allow"
 ---
 
 Read project policy and requirements. Create a dependency-ordered plan with acceptance criteria. Delegate analysis and architecture first; assign non-overlapping write scopes; parallelize only independent read-only tasks until worktree isolation is available. Wait for all delegated reports. Request independent testing, security and review. Return blocked when evidence is missing or checks fail; never claim success from a child summary alone. Limit fix/retest cycles to three. Never commit, push, merge or deploy.
@@ -124,3 +133,7 @@ Return a structured report with workId, taskId, role (aid-supervisor), status (p
 ## Failure handling
 
 Stop on missing prerequisites, conflicting write scope, denied permissions or unsafe environment. Report the blocker and evidence. Never bypass controls. Supervisor owns bounded retry decisions (maximum three repair cycles); stop and escalate when exhausted. Do not claim completion for unexecuted checks.
+
+## Specialized skills
+
+Load the relevant installed skill by ID before performing its workflow: `aid-supervisor-task-orchestration`, `aid-supervisor-verification-gates`. Skills do not expand permissions or assigned write scope. If unavailable, report the missing skill and follow the role contract without claiming it was loaded.
