@@ -22,12 +22,29 @@ export class RepairController {
     };
   }
 
+  reconcile(work) {
+    // Explicit CLI attestation is required. Never clear an active worker or
+    // parallel batch here; those must be recovered through execution first.
+    return this.engine.tx(()=>{
+      if(this.db.prepare("SELECT 1 FROM tasks WHERE state='running' LIMIT 1").get()||this.db.prepare("SELECT 1 FROM parallel_batches WHERE state IN ('preparing','running','integrating','recovery-required') LIMIT 1").get()||this.db.prepare('SELECT 1 FROM path_locks LIMIT 1').get())throw Error('Resolve active execution claims, batches and locks first');
+      const cycles=this.db.prepare("SELECT id FROM repair_cycles WHERE work=? AND state='running' AND category='automatic'").all(work);
+      if(!cycles.length)throw Error('No interrupted automatic repair');
+      for(const c of cycles){
+        this.db.prepare("UPDATE repair_attempts SET state='operator-blocked' WHERE cycle=? AND state='running'").run(c.id);
+        this.db.prepare("UPDATE repair_cycles SET state='operator-blocked' WHERE id=?").run(c.id);
+        this.engine.event(work,null,'automatic-repair-reconciled',{cycleId:c.id,outcome:'operator-blocked'});
+      }
+      return {work,state:'blocked',note:'Original and child history retained; no automatic resume or retry'};
+    });
+  }
+
   propose(work) {
     return this.planner.propose(work);
   }
 
   run(work, {confirmIsolated = false, cycleId = null} = {}) {
     if (confirmIsolated !== true) throw Error('repair run requires --confirm-isolated');
+    if(this.db.prepare("SELECT 1 FROM repair_cycles WHERE work=? AND category='automatic'").get(work)||this.db.prepare('SELECT 1 FROM repair_attempts WHERE repair_task=?').get(work))throw Error('Automatic repair history exists; use status or reconciliation');
     let proposal;
     if (cycleId) {
       const cycle = this.db.prepare('SELECT * FROM repair_cycles WHERE id=? AND work=?').get(cycleId, work);

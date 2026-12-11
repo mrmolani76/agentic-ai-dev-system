@@ -30,7 +30,7 @@ try{
   }
   const {executionCLI}=await import('../core/execution/cli.mjs');
   const result=await executionCLI(root,s.variant,config,args);console.log(JSON.stringify(result,null,2));
-  if(['blocked','recovery-required','waiting','limit-reached'].includes(result.state)||result.projectionError)process.exitCode=1;
+  if(['blocked','recovery-required','waiting','limit-reached','verification-pending'].includes(result.state)||result.projectionError)process.exitCode=1;
   break;
  }
  case 'memory': {
@@ -41,7 +41,7 @@ try{
  case 'repair': {
   const config=projectConfig(root);assertDevelopmentPolicy(config);
   const {repairCLI}=await import('../core/repair/cli.mjs');
-  console.log(JSON.stringify(repairCLI(root,config,args),null,2));break;
+  const result=await repairCLI(root,config,args);console.log(JSON.stringify(result,null,2));if(['blocked','recovery-required','verification-pending'].includes(result.state))process.exitCode=1;break;
  }
  case 'verify': {
   const config=projectConfig(root);assertDevelopmentPolicy(config);

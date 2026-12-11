@@ -5,6 +5,7 @@ import {commandFor,findExecutable,runProcess,taskPrompt} from './adapters.mjs';
 import {parseResult} from './result.mjs';
 import {snapshot,compareSnapshots} from './snapshot.mjs';
 import {prepareRuntimeContext} from './runtime-context.mjs';
+import {snapshotDigest,sourceEntries} from '../parallel/runtime-workspace.mjs';
 const same=(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
 const textSafe=s=>String(s).replace(/\b(?:gh[pousr]_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_-]{16,})\b/g,'[REDACTED]').replace(/\b(bearer\s+)[^\s,;]+/gi,'$1[REDACTED]').replace(/\b((?:password|secret|api[_ -]?key|access[_ -]?token|token)\s*[:=]\s*)[^\s,;]+/gi,'$1[REDACTED]');
 function scrub(r){return Object.fromEntries(Object.entries(r).map(([k,v])=>[k,['workId','taskId','role','status','changedFiles'].includes(k)?v:Array.isArray(v)?v.map(textSafe):textSafe(v)]));}
@@ -16,14 +17,14 @@ export class ExecutionRunner {
     this.db.exec(`CREATE TABLE IF NOT EXISTS execution_plans(work TEXT PRIMARY KEY REFERENCES works(id), spec TEXT NOT NULL, variant TEXT NOT NULL); CREATE TABLE IF NOT EXISTS execution_results(work TEXT NOT NULL, task TEXT NOT NULL, attempt INTEGER NOT NULL, result TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY(work,task,attempt), FOREIGN KEY(work,task) REFERENCES tasks(work,id));`);
     this.mailbox=new Mailbox(engine);
   }
-  create(input){const plan=validatePlan(input);const work=this.engine.create(plan.instruction,plan.tasks,id=>this.db.prepare('INSERT INTO execution_plans VALUES(?,?,?)').run(id,JSON.stringify(plan),this.variant));return {work};}
+  create(input,onCreate){const plan=validatePlan(input);const work=this.engine.create(plan.instruction,plan.tasks,id=>{this.db.prepare('INSERT INTO execution_plans VALUES(?,?,?)').run(id,JSON.stringify(plan),this.variant);onCreate?.(id);});return {work};}
   plan(work){const row=this.db.prepare('SELECT * FROM execution_plans WHERE work=?').get(work);if(!row)throw Error('Unknown execution work');if(row.variant!==this.variant)throw Error('Execution variant mismatch');return validatePlan(JSON.parse(row.spec));}
-  finalize(work,task,token,r,{validResponse=false,plan=this.plan(work)}={}){
+  finalize(work,task,token,r,{validResponse=false,plan=this.plan(work),sourceDigest=null}={}){
     const clean=scrub(r),evidence=JSON.stringify({summary:clean.summary,evidence:clean.evidence,findings:clean.findings,blockers:clean.blockers,changedFiles:clean.changedFiles});
     // Writers are never blindly retried after a failed run: their checkout may have changed.
     return this.engine.finish(work,task.id,token,clean.status,evidence,{maxRetries:task.writer?0:this.config.maxRetries,onFinish:(attempt,next)=>{
       const at=new Date().toISOString();this.db.prepare('INSERT INTO execution_results VALUES(?,?,?,?,?)').run(work,task.id,attempt,JSON.stringify(clean),at);
-      if(validResponse)this.mailbox.recordResponse(work,task.id,attempt);
+      if(validResponse){this.mailbox.recordResponse(work,task.id,attempt);if(sourceDigest)this.engine.event(work,task.id,'observed-result-snapshot',{attempt,digest:sourceDigest,status:clean.status});}
       if(clean.status==='passed')this.mailbox.publish(work,task,attempt,plan);
       const note=this.db.prepare('INSERT INTO tracker_notes VALUES(?,?,?,?,?,?,?,?)');
       note.run(randomUUID(),work,task.id,'handoffs',`Attempt ${attempt}: ${clean.status}`,JSON.stringify({role:clean.role,summary:clean.summary,evidence:clean.evidence,findings:clean.findings,blockers:clean.blockers,nextSteps:clean.nextSteps,next}),JSON.stringify(clean.changedFiles),at);
@@ -60,12 +61,12 @@ export class ExecutionRunner {
     if(cmd.args.some(arg=>Buffer.byteLength(arg,'utf8')>MAX_PROMPT_BYTES)){this.block(work,task,claim.token,'Adapter argument exceeds safe prompt budget');return this.project({work,task:task.id,state:'blocked'});}
     let outcome;try{outcome=await this.processRunner(executable,cmd.args,{cwd:this.engine.root,timeoutMs});}catch{outcome={kind:'uncertain'};}
     if(outcome?.kind==='uncertain'||!outcome){return {work,task:task.id,state:'recovery-required',reason:'Worker termination uncertain; confirm all worker processes stopped and inspect checkout before recovery.'};}
-    let diff;try{diff=compareSnapshots(before,this.snapshotter(this.engine.root),task.allowedPaths);}catch{return {work,task:task.id,state:'recovery-required',reason:'Checkout audit failed after execution; operator review required.'};}
+    let diff,after;try{after=this.snapshotter(this.engine.root);diff=compareSnapshots(before,after,task.allowedPaths);}catch{return {work,task:task.id,state:'recovery-required',reason:'Checkout audit failed after execution; operator review required.'};}
     if(diff.violations.some(p=>p==='.ai-agents'||p.startsWith('.ai-agents/')))return {work,task:task.id,state:'recovery-required',reason:'Authoritative state changed during execution; do not trust or resume without operator review.'};
     let result;
     if(diff.violations.length) {this.block(work,task,claim.token,'Out-of-scope filesystem changes detected; inspect checkout.',diff.violations.slice(0,100).map(p=>'Unauthorized path: '+p));}
     else if(outcome.kind!=='ok'){this.block(work,task,claim.token,'Client exited unsuccessfully; inspect checkout.');}
-    else {try{result=parseResult(outcome.stdout,work,task);if(!same(result.changedFiles,diff.changed))throw Error('Reported changes do not match observed changes');this.finalize(work,task,claim.token,result,{validResponse:true,plan});}catch(e){this.block(work,task,claim.token,'Invalid or inconsistent agent result; inspect checkout.');}}
+    else {try{result=parseResult(outcome.stdout,work,task);if(!same(result.changedFiles,diff.changed))throw Error('Reported changes do not match observed changes');this.finalize(work,task,claim.token,result,{validResponse:true,plan,sourceDigest:snapshotDigest(sourceEntries(after))});}catch(e){this.block(work,task,claim.token,'Invalid or inconsistent agent result; inspect checkout.');}}
     return this.project({work,task:task.id,state:this.engine.status(work).state});
   }
   project(state){try{this.tracker.sync();}catch{return {...state,projectionError:'Result persisted; resolve tracker conflict and run work sync.'};}return state;}

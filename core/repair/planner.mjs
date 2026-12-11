@@ -33,7 +33,7 @@ export class RepairPlanner {
         writer: Boolean(task.writer),
         classification,
         fingerprint: fp,
-        allowed: classification.autoRepairEligible && !task.writer,
+        allowed: task.state==='failed' && ['tester','reviewer'].includes(task.role) && classification.autoRepairEligible && !task.writer,
         reason: task.writer
           ? 'Writers are never blindly auto-retried'
           : classification.requiresOperator

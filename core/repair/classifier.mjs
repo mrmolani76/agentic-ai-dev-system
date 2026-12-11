@@ -4,7 +4,7 @@ const CATEGORIES = [
   'state-integrity', 'merge-conflict', 'budget-exhausted',
 ];
 
-const AUTO_ELIGIBLE = new Set(['test-failure', 'review-finding', 'state-integrity']);
+const AUTO_ELIGIBLE = new Set(['test-failure', 'review-finding']);
 
 export function classifyFailure({status, findings = [], blockers = [], summary = '', role} = {}) {
   const text = `${summary} ${findings.join(' ')} ${blockers.join(' ')}`.toLowerCase();
@@ -22,7 +22,7 @@ export function classifyFailure({status, findings = [], blockers = [], summary =
   return {
     category,
     autoRepairEligible: AUTO_ELIGIBLE.has(category),
-    requiresOperator: ['permission-denied', 'timeout-uncertain', 'scope-violation', 'security-finding', 'merge-conflict', 'budget-exhausted', 'missing-capability'].includes(category),
+    requiresOperator: ['permission-denied', 'timeout-uncertain', 'scope-violation', 'security-finding', 'merge-conflict', 'budget-exhausted', 'missing-capability', 'state-integrity'].includes(category),
   };
 }
 

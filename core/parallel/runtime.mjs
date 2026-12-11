@@ -62,7 +62,7 @@ export class ParallelRuntime {
         try{
           if(o.kind!=='ok'||w.diff.violations.length)throw Error('Worker exit or scope violation');
           w.result=parseResult(o.stdout,work,w.task);
-          if(!same(w.result.changedFiles,w.diff.changed)||w.result.status!=='passed')throw Error('Worker result not eligible for integration');
+          if(!same(w.result.changedFiles,w.diff.changed)||(w.task.writer&&w.result.status!=='passed'))throw Error('Worker result not eligible for integration');
         }catch{invalid=true;}
       }
       if(!sameSnapshot(sourceSnapshot(e.root),base))throw Error('Controller source changed during workers');
@@ -81,7 +81,7 @@ export class ParallelRuntime {
       for(const w of workers){
         this.scheduler.workspaces.seal(work,w.task.id,w.claim.attempt,'integrated',{dir:w.reservation.dir,digest:integration.digest});
         this.scheduler.locks.release(work,w.task.id,w.claim.attempt);
-        r.finalize(work,w.task,w.claim.token,w.result,{validResponse:true,plan});
+        r.finalize(work,w.task,w.claim.token,w.result,{validResponse:true,plan,sourceDigest:integration.digest});
       }
       this.batchState(batch.batchId,'integrated');
       return r.project({work,state:e.status(work).state,batchId:batch.batchId,integratedPaths:integration.paths});

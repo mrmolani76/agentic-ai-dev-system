@@ -6,6 +6,7 @@ import {snapshot} from '../execution/snapshot.mjs';
 // Exclude controller state from workers, not from the existing serial audit.
 const controllerRoots=['.git','.ai-agents','work','node_modules'];
 const hash=data=>createHash('sha256').update(data).digest('hex');
+export const sourceEntries=entries=>new Map([...entries].filter(([rel])=>!controllerRoots.includes(rel.split('/')[0])));
 export const sourceSnapshot=root=>snapshot(root,{excludeRoots:controllerRoots});
 export const snapshotDigest=entries=>hash(JSON.stringify([...entries.entries()].sort(([a],[b])=>a<b?-1:a>b?1:0)));
 export const sameSnapshot=(a,b)=>snapshotDigest(a)===snapshotDigest(b);
