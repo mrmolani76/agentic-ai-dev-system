@@ -5,7 +5,10 @@ import {fileURLToPath} from 'node:url';
 const base = fileURLToPath(new URL('../', import.meta.url));
 export const version = JSON.parse(fs.readFileSync(path.join(base,'package.json'))).version;
 const hash = data => createHash('sha256').update(data).digest('hex');
-export const roles = () => fs.readdirSync(path.join(base,'agents')).filter(x=>/^aid-[a-z-]+\.md$/.test(x)).sort();
+const agentRoot = path.join(base,'agents');
+const roleDirs = () => fs.readdirSync(agentRoot,{withFileTypes:true}).filter(x=>x.isDirectory()&&/^[a-z-]+$/.test(x.name)&&fs.existsSync(path.join(agentRoot,x.name,'agent.md'))).map(x=>x.name).sort();
+export const roles = () => roleDirs().map(name=>'aid-'+name+'.md');
+const agentSource = name => path.join(agentRoot,name.slice(4,-3),'agent.md');
 function safe(root, rel){
  const full=path.resolve(root,rel); if(!full.startsWith(root+path.sep)) throw Error('Unsafe path: '+rel);
  let p=root; for(const seg of path.relative(root,full).split(path.sep)){p=path.join(p,seg);try{if(fs.lstatSync(p).isSymbolicLink())throw Error('Symlink refused: '+p)}catch(e){if(e.code!=='ENOENT')throw e}}
@@ -19,7 +22,7 @@ export function install(dir, update=false){
  if(!update&&old)throw Error('Already installed; use update');
  const files={};const pending=[];
  for(const name of roles()){
-  const rel='.opencode/agents/'+name, dest=safe(root,rel), data=fs.readFileSync(path.join(base,'agents',name));
+  const rel='.opencode/agents/'+name, dest=safe(root,rel), data=fs.readFileSync(agentSource(name));
   if(fs.existsSync(dest)&&hash(fs.readFileSync(dest))!==old?.files?.[rel])throw Error('Existing or locally modified agent preserved: '+rel);
   files[rel]=hash(data);pending.push([dest,data]);
  }
