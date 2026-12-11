@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import {Mailbox,MAX_PROMPT_BYTES} from '../communication/mailbox.mjs';
 import {validatePlan} from './plan.mjs';
 import {commandFor,findExecutable,runProcess,taskPrompt} from './adapters.mjs';
 import {parseResult} from './result.mjs';
@@ -12,15 +13,17 @@ export class ExecutionRunner {
     if(config?.mode!=='development'||config.production!==false||config.githubShipping!==false||config.maxConcurrentWriters!==1||!Number.isInteger(config.maxRetries)||config.maxRetries<0||config.maxRetries>3)throw Error('Invalid development policy');
     this.engine=engine;this.tracker=tracker;this.db=engine.db;this.variant=variant;this.config=config;this.processRunner=processRunner;this.resolveExecutable=resolveExecutable;this.snapshotter=snapshotter;
     this.db.exec(`CREATE TABLE IF NOT EXISTS execution_plans(work TEXT PRIMARY KEY REFERENCES works(id), spec TEXT NOT NULL, variant TEXT NOT NULL); CREATE TABLE IF NOT EXISTS execution_results(work TEXT NOT NULL, task TEXT NOT NULL, attempt INTEGER NOT NULL, result TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY(work,task,attempt), FOREIGN KEY(work,task) REFERENCES tasks(work,id));`);
+    this.mailbox=new Mailbox(engine);
   }
   create(input){const plan=validatePlan(input);const work=this.engine.create(plan.instruction,plan.tasks,id=>this.db.prepare('INSERT INTO execution_plans VALUES(?,?,?)').run(id,JSON.stringify(plan),this.variant));return {work};}
   plan(work){const row=this.db.prepare('SELECT * FROM execution_plans WHERE work=?').get(work);if(!row)throw Error('Unknown execution work');if(row.variant!==this.variant)throw Error('Execution variant mismatch');return validatePlan(JSON.parse(row.spec));}
-  context(work,task){return task.deps.map(id=>{const row=this.db.prepare('SELECT result FROM execution_results WHERE work=? AND task=? ORDER BY attempt DESC LIMIT 1').get(work,id);if(!row)throw Error('Dependency has no structured result');const r=JSON.parse(row.result);if(r.status!=='passed')throw Error('Dependency result not passed');return r;});}
-  finalize(work,task,token,r){
+  finalize(work,task,token,r,{validResponse=false,plan=this.plan(work)}={}){
     const clean=scrub(r),evidence=JSON.stringify({summary:clean.summary,evidence:clean.evidence,findings:clean.findings,blockers:clean.blockers,changedFiles:clean.changedFiles});
     // Writers are never blindly retried after a failed run: their checkout may have changed.
     return this.engine.finish(work,task.id,token,clean.status,evidence,{maxRetries:task.writer?0:this.config.maxRetries,onFinish:(attempt,next)=>{
       const at=new Date().toISOString();this.db.prepare('INSERT INTO execution_results VALUES(?,?,?,?,?)').run(work,task.id,attempt,JSON.stringify(clean),at);
+      if(validResponse)this.mailbox.recordResponse(work,task.id,attempt);
+      if(clean.status==='passed')this.mailbox.publish(work,task,attempt,plan);
       const note=this.db.prepare('INSERT INTO tracker_notes VALUES(?,?,?,?,?,?,?,?)');
       note.run(randomUUID(),work,task.id,'handoffs',`Attempt ${attempt}: ${clean.status}`,JSON.stringify({role:clean.role,summary:clean.summary,evidence:clean.evidence,findings:clean.findings,blockers:clean.blockers,nextSteps:clean.nextSteps,next}),JSON.stringify(clean.changedFiles),at);
       if(clean.changedFiles.length)note.run(randomUUID(),work,task.id,'changes',`Observed scoped changes (attempt ${attempt})`,clean.summary,JSON.stringify(clean.changedFiles),at);
@@ -42,9 +45,10 @@ export class ExecutionRunner {
     const [claim]=this.engine.claim(work,1,{execution:true});if(!claim)return {work,state:'waiting'};
     const task=plan.tasks.find(t=>t.id===claim.id);
     if(!task||claim.role!==task.role||claim.writer!==task.writer||claim.objective!==task.objective){this.block(work,task??claim,claim.token,'Persisted plan mismatch');return {work,state:'blocked'};}
-    let before,context;
-    try{context=this.context(work,task);this.tracker.sync();before=this.snapshotter(this.engine.root);}catch{this.block(work,task,claim.token,'Preflight failed after claim; no agent launched');return {work,state:'blocked'};}
-    const prompt=taskPrompt(work,task,plan.instruction,context),cmd=commandFor(this.variant,task,prompt);
+    let before,prompt;
+    try{const context=this.mailbox.prepare(work,task,claim.token,plan);prompt=taskPrompt(work,task,plan.instruction,context.results,context.messages);if(Buffer.byteLength(prompt,'utf8')>MAX_PROMPT_BYTES)throw Error('Prompt exceeds safe budget');this.tracker.sync();before=this.snapshotter(this.engine.root);}catch{this.block(work,task,claim.token,'Preflight failed after claim; no agent launched');return this.project({work,task:task.id,state:'blocked'});}
+    const cmd=commandFor(this.variant,task,prompt);
+    if(cmd.args.some(arg=>Buffer.byteLength(arg,'utf8')>MAX_PROMPT_BYTES)){this.block(work,task,claim.token,'Adapter argument exceeds safe prompt budget');return this.project({work,task:task.id,state:'blocked'});}
     let outcome;try{outcome=await this.processRunner(executable,cmd.args,{cwd:this.engine.root,timeoutMs});}catch{outcome={kind:'uncertain'};}
     if(outcome?.kind==='uncertain'||!outcome){return {work,task:task.id,state:'recovery-required',reason:'Worker termination uncertain; confirm all worker processes stopped and inspect checkout before recovery.'};}
     let diff;try{diff=compareSnapshots(before,this.snapshotter(this.engine.root),task.allowedPaths);}catch{return {work,task:task.id,state:'recovery-required',reason:'Checkout audit failed after execution; operator review required.'};}
@@ -52,9 +56,10 @@ export class ExecutionRunner {
     let result;
     if(diff.violations.length) {this.block(work,task,claim.token,'Out-of-scope filesystem changes detected; inspect checkout.',diff.violations.slice(0,100).map(p=>'Unauthorized path: '+p));}
     else if(outcome.kind!=='ok'){this.block(work,task,claim.token,'Client exited unsuccessfully; inspect checkout.');}
-    else {try{result=parseResult(outcome.stdout,work,task);if(!same(result.changedFiles,diff.changed))throw Error('Reported changes do not match observed changes');this.finalize(work,task,claim.token,result);}catch(e){this.block(work,task,claim.token,'Invalid or inconsistent agent result; inspect checkout.');}}
-    const resultState={work,task:task.id,state:this.engine.status(work).state};try{this.tracker.sync();}catch{return {...resultState,projectionError:'Result persisted; resolve tracker conflict and run work sync.'};}return resultState;
+    else {try{result=parseResult(outcome.stdout,work,task);if(!same(result.changedFiles,diff.changed))throw Error('Reported changes do not match observed changes');this.finalize(work,task,claim.token,result,{validResponse:true,plan});}catch(e){this.block(work,task,claim.token,'Invalid or inconsistent agent result; inspect checkout.');}}
+    return this.project({work,task:task.id,state:this.engine.status(work).state});
   }
+  project(state){try{this.tracker.sync();}catch{return {...state,projectionError:'Result persisted; resolve tracker conflict and run work sync.'};}return state;}
   async run(work,options){const limit=80*(this.config.maxRetries+1);let result;for(let i=0;i<limit;i++){result=await this.step(work,options);if(result.projectionError||!result.task||!['pending','inprogress'].includes(result.state))return result;}return {...result,state:'limit-reached'};}
   recover(work,taskId,confirmedStopped){if(confirmedStopped!==true)throw Error('Confirm all worker processes stopped and checkout reviewed');const task=this.plan(work).tasks.find(t=>t.id===taskId),row=this.db.prepare('SELECT * FROM tasks WHERE work=? AND id=?').get(work,taskId);if(!task||row?.state!=='running')throw Error('No interrupted execution claim');const state=this.block(work,task,row.token,'Operator confirmed interrupted worker stopped; checkout requires fresh reviewed work.');try{this.tracker.sync();}catch{return {work,task:taskId,state,projectionError:'Recovery persisted; run work sync after resolving conflict.'};}return {work,task:taskId,state};}
 }

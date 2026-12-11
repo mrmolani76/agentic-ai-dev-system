@@ -98,7 +98,13 @@ export class WorkTracker {
    files.set('work/MEMORY.md',header('Curated project memory',notes.filter(n=>n.kind==='memory'||n.kind==='decisions').map(noteLine)));
    files.set('work/TEMPLATE.md',header('Work record template',['- Work ID: assigned by workflow create','- Original request: sanitized','- Tasks: ID, role, objective, deps, writer','- Acceptance criteria: include in objectives','- Evidence: observed checks and outcomes','- Notes: bugs, changes, decisions, tests, handoffs, approvals (records only)','- Final status: generated from SQLite']));
    for(const s of statusDirs)files.set(`work/${s}/INDEX.md`,header(s,groups[s].map(workLink)));
-   for(const kind of categories)files.set(`work/${kind}/INDEX.md`,header(kind,notes.filter(n=>n.kind===kind).map(noteLine)));
+   // Optional Phase 04 tables: keep older/manual work databases compatible.
+   const communication=this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='agent_messages'").get()?this.db.prepare(`SELECT m.*,r.recipient_attempt,r.offered_at,r.response_at FROM agent_messages m LEFT JOIN agent_receipts r ON r.message=m.id ORDER BY m.rowid,r.recipient_attempt`).all():[];
+   for(const kind of categories){
+    const lines=notes.filter(n=>n.kind===kind).map(noteLine);
+    if(kind==='handoffs'&&communication.length)lines.push('','## Scheduler message history','',...communication.map(m=>`- ${display(m.work)} | ${display(m.id)} | ${display(m.sender)} (attempt ${m.sender_attempt}) → ${display(m.recipient)} | published ${display(m.at)}${m.recipient_attempt===null?' | not offered':` | recipient attempt ${m.recipient_attempt}; offered ${display(m.offered_at)}; response ${display(m.response_at??'not recorded')}`}`),'','Offered means prepared for the recipient attempt, not proof of delivery or reading.');
+    files.set(`work/${kind}/INDEX.md`,header(kind,lines));
+   }
    files.set('work/agent-runs/INDEX.md',header('Agent run reports',works.map(w=>`- [${w.id}](tracker/${w.id}.md)`)));
    // Refuse all collisions before writing any files. Do not delete legacy or user files.
    for(const rel of files.keys())verifyOwned(safeFile(this.root,rel));
