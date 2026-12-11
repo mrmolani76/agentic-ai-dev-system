@@ -1,9 +1,13 @@
 # Roadmap
 
-1. Foundation: 14 core agents, namespaced install/update, CLI, project settings, tests.
-2. Durable task engine: SQLite with per-project namespaces, work IDs, dependency graph, leases, retries, cancellation and recovery.
-3. Execution: OpenCode adapter with structured results; separate Git worktrees per writer, concurrency limits, deterministic merge/conflict handling, independent quality gates.
-4. Extensibility: agent registry with versioned custom role manifests, explicit delegation allowlists, compatibility checks, model/provider routing, usage budgets.
-5. Release management: signed/versioned releases, transactional update/rollback and migration tooling.
-6. GitHub and notifications: per-repo authorization, protected branches, CI verification, optional authorized PR/auto-merge/cleanup; email via external secrets. No shipping until explicit opt-in and implementation tests.
-7. End-to-end verification on two disposable sample projects. No production access; Cloudflare is optional future work, requiring separate authorization.
+High-level themes (historical). Detailed Phase 01–14 status lives in `docs/PENDING_PHASES_MASTER_ROADMAP.md` and `docs/phase-*.md`.
+
+1. Foundation: 14 core agents, namespaced install/update, CLI, project settings, tests. **Done (preview).**
+2. Durable task engine: SQLite work IDs, DAG, claims, retries, recovery. **Done (Phase 02 preview).**
+3. Execution + communication: client adapters, structured results, handoffs. **Done (Phases 03–04 preview).** Writer worktrees / multi-writer isolation: **Phase 05 preview (serial default).**
+4. Extensibility: custom role manifests, model routing, usage budgets. **Model routing preview (Phase 12); custom manifests still pending.**
+5. Release management: signed releases, transactional update/rollback. **Still pending.**
+6. GitHub and notifications: authorized delivery + email. **Modules preview (Phases 10–11); live shipping disabled.**
+7. End-to-end verification on disposable samples. **Scaffold only (Phase 14); live matrix not run.**
+
+Pending detail and acceptance criteria: `docs/PENDING_PHASES_MASTER_ROADMAP.md`.

@@ -1,0 +1,12 @@
+{
+  "id": "nuxt",
+  "version": "1.0.0",
+  "detection": ["nuxt.config.*", "nuxt"],
+  "roles": ["frontend", "backend", "ui-ux", "tester", "security"],
+  "checks": [
+    {"kind": "unit", "argv": ["npm", "test"], "required": false, "acceptanceCriteria": "Configured test script"},
+    {"kind": "unit", "argv": ["npm", "run", "build"], "required": false, "acceptanceCriteria": "Nuxt build succeeds"}
+  ],
+  "protectedPaths": [".env", ".nuxt/"],
+  "limitations": ["Respect SSR vs client boundaries for runtime config"]
+}

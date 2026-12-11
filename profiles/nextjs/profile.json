@@ -1,0 +1,13 @@
+{
+  "id": "nextjs",
+  "version": "1.0.0",
+  "detection": ["next.config.*", "next"],
+  "roles": ["frontend", "backend", "ui-ux", "tester", "security"],
+  "checks": [
+    {"kind": "unit", "argv": ["npm", "test"], "required": false, "acceptanceCriteria": "Configured test script"},
+    {"kind": "unit", "argv": ["npm", "run", "lint"], "required": false, "acceptanceCriteria": "Lint clean when configured"},
+    {"kind": "unit", "argv": ["npm", "run", "build"], "required": false, "acceptanceCriteria": "Build succeeds locally"}
+  ],
+  "protectedPaths": [".env.local", ".env"],
+  "limitations": ["Distinguish App vs Pages Router; never expose secrets to client"]
+}

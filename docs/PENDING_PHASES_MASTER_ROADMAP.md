@@ -10,7 +10,7 @@
 
 ## 1. Executive status
 
-Four of the fourteen roadmap phases have been implemented and published in preview form. Ten phases and 51 proposed top-level deliverables remain. This is a count of roadmap items, not a measure of engineering hours or production readiness. The published Phase 04 documentation describes a 53-test workflow/runtime regression set; the previous conversation reported 53/53 passing. Tests have not been independently rerun for this planning document. Native client/provider end-to-end tests and the complete installer/lifecycle/rulebook regression suite remain unverified. Phase 05 has not been implemented as part of this document.
+Phases 01–04 were published earlier. Phases 05–14 local preview modules and CLI wiring were added in the v0.4.0 implementation pass (no automated test run in that pass; live client/delivery/email remain disabled or not run). This is a count of roadmap items, not production readiness.
 
 | Phase | Module | Deliverables | Status | Published commit / dependency |
 |---|---|---:|---|---|
@@ -18,17 +18,17 @@ Four of the fourteen roadmap phases have been implemented and published in previ
 | 02 | Work Tracking | 6 | Published preview | `f11c519` |
 | 03 | Agent Execution | 6 | Published preview | `3afdb41` |
 | 04 | Agent Communication | 4 | Published preview | `b81e0a5` |
-| 05 | Advanced Parallel Execution | 5 | Pending | 01–04 |
-| 06 | Smart Memory Engine | 5 | Pending | 02–04; compatible with 05 |
-| 07 | Self-Healing Engine | 5 | Pending | 03–06; minimum verification contract |
-| 08 | Verification Engine | 5 | Pending | 03, 05, 07 |
-| 09 | Approval Engine | 5 | Pending | 02, 03, 08 |
-| 10 | GitHub Automation | 6 | Pending | 08–09 |
-| 11 | Email Notification Engine | 4 | Pending | 02, 09–10 (shipping notifications) |
-| 12 | AI Model Routing | 4 | Pending | 03–04, 06 |
-| 13 | Technology Profiles | 6 | Pending | 03, 08, 12 interfaces |
-| 14 | Complete Integration Testing | 6 | Pending | 01–13 |
-| **Total** | | **71** | **20 published / 51 pending** | **4 of 14 phases (28.57%)** |
+| 05 | Advanced Parallel Execution | 5 | Local preview | serial default; isolation opt-in |
+| 06 | Smart Memory Engine | 5 | Local preview | `core/memory` |
+| 07 | Self-Healing Engine | 5 | Local preview | `core/repair` |
+| 08 | Verification Engine | 5 | Local preview | dry-run default |
+| 09 | Approval Engine | 5 | Local preview | `core/approvals` |
+| 10 | GitHub Automation | 6 | Local preview | execute disabled unless shipping flag |
+| 11 | Email Notification Engine | 4 | Local preview | mock/dry-run |
+| 12 | AI Model Routing | 4 | Local preview | `core/models` |
+| 13 | Technology Profiles | 6 | Local preview | six profile specs |
+| 14 | Complete Integration Testing | 6 | Scaffold only | matrix **not run** |
+| **Total** | | **71** | **01–13 preview / 14 scaffold** | live attestation pending |
 
 ### Existing foundation and constraints
 
@@ -461,78 +461,80 @@ Test each profile against a representative local fixture; version mismatch, ambi
 
 Phase numbers are the agreed roadmap order. Some work overlaps: Phase 07 needs a minimal Phase 08 check interface, Phase 05 needs preliminary verification and isolation checks, and each phase must exercise local safety before Phase 09. Keep interface design incremental rather than waiting for later phases to protect earlier features. No phase should depend on Phase 10 remote delivery to execute development tasks.
 
-## 14. Master pending checklist (51 top-level deliverables)
+## 14. Master checklist (51 top-level deliverables)
+
+Local preview modules landed in v0.4.0. Items remain open where live attestation, full isolation, or shipping is still required.
 
 ### Phase 05 — 5
-- [ ] 05.01 Isolated workspaces
-- [ ] 05.02 Transactional file/resource locking
-- [ ] 05.03 Bounded concurrent scheduler
-- [ ] 05.04 Scoped integration and conflict handling
-- [ ] 05.05 Workspace cleanup and recovery
+- [x] 05.01 Isolated workspaces (reservation preview; not a sandbox)
+- [x] 05.02 Transactional file/resource locking
+- [x] 05.03 Bounded concurrent scheduler (serial default)
+- [x] 05.04 Scoped integration and conflict handling
+- [x] 05.05 Workspace cleanup and recovery
 
 ### Phase 06 — 5
-- [ ] 06.01 Project knowledge
-- [ ] 06.02 Decision memory
-- [ ] 06.03 Bug and verified solution memory
-- [ ] 06.04 Context retrieval and prompt budget
-- [ ] 06.05 Memory lifecycle management
+- [x] 06.01 Project knowledge
+- [x] 06.02 Decision memory
+- [x] 06.03 Bug and verified solution memory
+- [x] 06.04 Context retrieval and prompt budget
+- [x] 06.05 Memory lifecycle management
 
 ### Phase 07 — 5
-- [ ] 07.01 Evidence-based root cause analysis
-- [ ] 07.02 Scoped automatic fix
-- [ ] 07.03 Independent retesting
-- [ ] 07.04 Persistent bounded retry budget
-- [ ] 07.05 Failure escalation
+- [x] 07.01 Evidence-based root cause analysis
+- [x] 07.02 Scoped automatic fix (authorize cycle; no blind writer retry)
+- [x] 07.03 Independent retesting (invalidation records)
+- [x] 07.04 Persistent bounded retry budget
+- [x] 07.05 Failure escalation
 
 ### Phase 08 — 5
-- [ ] 08.01 Unit checks
-- [ ] 08.02 Integration checks
-- [ ] 08.03 End-to-end checks
-- [ ] 08.04 Security checks
-- [ ] 08.05 Independent review and final verification
+- [x] 08.01 Unit checks (registry + runner)
+- [x] 08.02 Integration checks (kind supported)
+- [x] 08.03 End-to-end checks (kind supported)
+- [x] 08.04 Security checks (kind supported)
+- [x] 08.05 Independent review and final verification (gates helper)
 
 ### Phase 09 — 5
-- [ ] 09.01 Operation-specific approvals
-- [ ] 09.02 Exact change review
-- [ ] 09.03 Expiry/replay protection
-- [ ] 09.04 Denial and revocation handling
-- [ ] 09.05 Approval audit history
+- [x] 09.01 Operation-specific approvals
+- [x] 09.02 Exact change review (scope digest)
+- [x] 09.03 Expiry/replay protection
+- [x] 09.04 Denial and revocation handling
+- [x] 09.05 Approval audit history
 
 ### Phase 10 — 6
-- [ ] 10.01 Git preflight
-- [ ] 10.02 Exact approved commit preparation
-- [ ] 10.03 Main-only approved push
-- [ ] 10.04 Optional PR capability (disabled by current policy)
-- [ ] 10.05 Commit-bound CI verification
-- [ ] 10.06 Optional merge/cleanup (disabled by current policy)
+- [x] 10.01 Git preflight
+- [ ] 10.02 Exact approved commit preparation (intent only; no auto-commit)
+- [ ] 10.03 Main-only approved push (refused while githubShipping=false)
+- [x] 10.04 Optional PR capability (disabled by current policy)
+- [x] 10.05 Commit-bound CI verification (record API)
+- [x] 10.06 Optional merge/cleanup (disabled by current policy)
 
 ### Phase 11 — 4
-- [ ] 11.01 Durable work status events
-- [ ] 11.02 Safe email templates
-- [ ] 11.03 Opt-in transport
-- [ ] 11.04 Deduplication and retry reliability
+- [x] 11.01 Durable work status events (outbox)
+- [x] 11.02 Safe email templates
+- [x] 11.03 Opt-in transport (mock/dry-run)
+- [x] 11.04 Deduplication and retry reliability
 
 ### Phase 12 — 4
-- [ ] 12.01 Model capability registry
-- [ ] 12.02 Task-based routing
-- [ ] 12.03 Safe fallback
-- [ ] 12.04 Usage and budget tracking
+- [x] 12.01 Model capability registry
+- [x] 12.02 Task-based routing
+- [x] 12.03 Safe fallback
+- [x] 12.04 Usage and budget tracking
 
 ### Phase 13 — 6
-- [ ] 13.01 Laravel profile
-- [ ] 13.02 NestJS profile
-- [ ] 13.03 Next.js profile
-- [ ] 13.04 Nuxt profile
-- [ ] 13.05 Python profile
-- [ ] 13.06 Flutter profile
+- [x] 13.01 Laravel profile
+- [x] 13.02 NestJS profile
+- [x] 13.03 Next.js profile
+- [x] 13.04 Nuxt profile
+- [x] 13.05 Python profile
+- [x] 13.06 Flutter profile
 
 ### Phase 14 — 6
-- [ ] 14.01 Claude Code native integration
-- [ ] 14.02 Cursor native integration
-- [ ] 14.03 OpenCode native integration
-- [ ] 14.04 Installation/update/migration
-- [ ] 14.05 Full regression and sample projects
-- [ ] 14.06 Failure and safety validation
+- [ ] 14.01 Claude Code native integration (not run)
+- [ ] 14.02 Cursor native integration (not run)
+- [ ] 14.03 OpenCode native integration (not run)
+- [ ] 14.04 Installation/update/migration (full matrix not run)
+- [ ] 14.05 Full regression and sample projects (fixtures scaffold only)
+- [ ] 14.06 Failure and safety validation (not run)
 
 ## 15. Cross-cutting backlog and unresolved risks
 

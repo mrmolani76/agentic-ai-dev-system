@@ -1,0 +1,12 @@
+{
+  "id": "nestjs",
+  "version": "1.0.0",
+  "detection": ["nest-cli.json", "@nestjs/core"],
+  "roles": ["backend", "database", "tester", "security"],
+  "checks": [
+    {"kind": "unit", "argv": ["npm", "test"], "required": true, "acceptanceCriteria": "Unit/API tests pass"},
+    {"kind": "integration", "argv": ["npm", "run", "test:e2e"], "required": false, "acceptanceCriteria": "E2E script if present"}
+  ],
+  "protectedPaths": [".env", "dist/"],
+  "limitations": ["Respect package manager lockfile; no global installs"]
+}
