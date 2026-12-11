@@ -54,16 +54,19 @@ export class ParallelScheduler {
     const selected = [];
     let writers = 0;
     const reservedPaths = [];
+    // Readers and writers use separate waves, so final gates never observe
+    // a pre-integration revision. Case aliases are conservatively conflicting.
+    const writerWave = Boolean(ready[0]?.writer);
+    const fold = p => p.toLowerCase();
     for (const t of ready) {
       if (selected.length >= maxA) break;
+      if (t.writer !== writerWave) continue;
       if (t.writer) {
         if (writers >= maxW) continue;
-        if (t.allowedPaths.some(p => reservedPaths.some(r => p === r || p.startsWith(r + '/') || r.startsWith(p + '/')))) continue;
-        reservedPaths.push(...t.allowedPaths);
+        const paths=t.allowedPaths.map(fold);
+        if (paths.some(p => reservedPaths.some(r => p === r || p.startsWith(r + '/') || r.startsWith(p + '/')))) continue;
+        reservedPaths.push(...paths);
         writers++;
-      } else if (writers > 0 && maxW === 1) {
-        // With serial writers, skip read-only while a writer slot is taken in this batch.
-        continue;
       }
       selected.push({id: t.id, role: t.role, writer: t.writer, allowedPaths: t.allowedPaths});
     }

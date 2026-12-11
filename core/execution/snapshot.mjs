@@ -2,10 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 // A bounded after-the-fact audit, not a sandbox. No excluded directory or symlink.
-export function snapshot(root,{maxEntries=25000,maxBytes=256*1024*1024}={}) {
+export function snapshot(root,{maxEntries=25000,maxBytes=256*1024*1024,excludeRoots=[]}={}) {
   const entries=new Map();let bytes=0;
   function walk(dir,rel=''){
     for(const name of fs.readdirSync(dir).sort()){
+      if(!rel&&excludeRoots.includes(name))continue;
       const p=path.join(dir,name),r=rel?`${rel}/${name}`:name,s=fs.lstatSync(p);
       if(/^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.ssh|\.aws|credentials(?:\.json)?|secrets(?:\.json)?)$/i.test(name)||/\.(?:pem|key|p12|pfx)$/i.test(name))throw Error('Potential credential file or directory refused: '+r);
       if(entries.size>=maxEntries)throw Error('Snapshot entry limit exceeded');

@@ -22,7 +22,8 @@ export class ParallelRecovery {
       workers,
       locks,
       journalCount: journal.length,
-      recoveryRequired: running.length > 0 || workers.some(w => ['reserved', 'running'].includes(w.state)),
+      batches: this.engine.db.prepare('SELECT * FROM parallel_batches WHERE work=? ORDER BY created_at').all(work),
+      recoveryRequired: running.length > 0 || workers.some(w => ['reserved', 'running'].includes(w.state)) || Boolean(this.engine.db.prepare("SELECT 1 FROM parallel_batches WHERE work=? AND state IN ('preparing','running','integrating','recovery-required') LIMIT 1").get(work)),
     };
   }
 
@@ -33,8 +34,12 @@ export class ParallelRecovery {
     ).get(work, taskId);
     if (!row) throw Error('No interrupted claim for task');
     const attempt = row.attempts;
+    if(!this.engine.db.prepare("SELECT 1 FROM parallel_batches WHERE work=? AND state IN ('preparing','running','integrating','recovery-required') LIMIT 1").get(work))throw Error('No active parallel batch for recovery');
+    // Keep the batch guard active during operator reconciliation.
+    this.engine.db.prepare("UPDATE parallel_batches SET state='recovery-required' WHERE work=? AND state IN ('preparing','running','integrating')").run(work);
     this.locks.release(work, taskId, attempt);
-    this.workspaces.seal(work, taskId, attempt, 'quarantined', {reason: 'operator-recovery'});
+    const worker=this.engine.db.prepare('SELECT * FROM worker_attempts WHERE work=? AND task=? AND attempt=?').get(work,taskId,attempt);
+    if(worker)this.workspaces.seal(work, taskId, attempt, 'quarantined', {reason: 'operator-recovery'});
     this.integrator.record(work, {
       task: taskId,
       attempt,
@@ -44,7 +49,21 @@ export class ParallelRecovery {
     return {work, task: taskId, attempt, state: 'quarantined'};
   }
 
+  reconcile(work, {confirmedStoppedAndReviewed=false}={}) {
+    if(confirmedStoppedAndReviewed!==true)throw Error('Confirm all workers stopped and inspect source, journal and backups');
+    return this.engine.tx(()=>{
+      if(this.engine.db.prepare("SELECT 1 FROM tasks WHERE state='running' LIMIT 1").get())throw Error('Recover all running claims first');
+      if(this.engine.db.prepare('SELECT 1 FROM path_locks LIMIT 1').get())throw Error('Outstanding path locks require review');
+      const result=this.engine.db.prepare("UPDATE parallel_batches SET state='reconciled' WHERE work=? AND state IN ('preparing','running','integrating','recovery-required')").run(work);
+      if(!result.changes)throw Error('No interrupted batch to reconcile');
+      this.engine.event(work,null,'parallel-reconciled',{batches:result.changes,operatorConfirmed:true});
+      return {work,state:'reconciled',batches:result.changes};
+    });
+  }
+
   cleanup(work, options) {
+    if(this.engine.db.prepare("SELECT 1 FROM tasks WHERE state='running' LIMIT 1").get())throw Error('Cleanup refused while project claims are active');
+    if(this.engine.db.prepare("SELECT 1 FROM parallel_batches WHERE work=? AND state IN ('preparing','running','integrating','recovery-required') LIMIT 1").get())throw Error('Cleanup refused for unresolved batch; retain recovery evidence');
     return this.workspaces.cleanup(work, options);
   }
 }

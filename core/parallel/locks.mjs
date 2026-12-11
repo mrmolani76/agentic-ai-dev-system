@@ -5,12 +5,13 @@ export function canonicalPath(p) {
   if (typeof p !== 'string' || !p || p.includes('\\') || p.includes('\0') || p.startsWith('/') || /^[a-z]:/i.test(p)) {
     throw Error('Invalid lock path');
   }
-  const parts = p.split('/').filter(Boolean);
-  if (parts.some(x => x === '.' || x === '..')) throw Error('Unsafe lock path');
+  const parts = p.split('/');
+  if (parts.some(x => !x || x === '.' || x === '..')) throw Error('Unsafe lock path');
   return parts.join('/');
 }
 
 function overlaps(a, b) {
+  a=a.toLowerCase(); b=b.toLowerCase();
   return a === b || a.startsWith(b + '/') || b.startsWith(a + '/');
 }
 
@@ -25,14 +26,13 @@ export class PathLocks {
     if (!['read', 'write'].includes(mode)) throw Error('Invalid lock mode');
     const normalized = [...new Set(paths.map(canonicalPath))].sort();
     return this.engine.tx(() => {
-      const held = this.db.prepare('SELECT * FROM path_locks WHERE work=?').all(work);
+      const held = this.db.prepare('SELECT * FROM path_locks').all();
       for (const p of normalized) {
         for (const h of held) {
           if (!overlaps(p, h.path)) continue;
-          if (h.task === task && h.attempt === attempt) continue;
-          if (mode === 'write' || h.mode === 'write') {
-            throw Error(`Path lock conflict: ${p} held by ${h.task}`);
-          }
+          if (h.work === work && h.task === task && h.attempt === attempt) continue;
+          // Exclusive reservations also for read locks; never replace another owner.
+          throw Error(`Path lock conflict: ${p} held by ${h.task}`);
         }
       }
       const at = now();

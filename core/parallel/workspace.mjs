@@ -71,8 +71,10 @@ export class WorkspaceManager {
     const removable = [];
     for (const r of rows) {
       const meta = r.detail ? JSON.parse(r.detail) : {};
-      const dir = meta.dir ?? path.join(this.workspacesRoot, r.workspace_id);
-      if (!dir.startsWith(this.workspacesRoot + path.sep)) continue;
+      if (!/^ws-[0-9a-f-]{36}$/i.test(r.workspace_id ?? '')) throw Error('Invalid workspace ID');
+      const dir = path.join(this.workspacesRoot, r.workspace_id);
+      if (meta.dir && meta.dir !== dir) throw Error('Workspace path mismatch');
+      if (fs.existsSync(dir) && !fs.lstatSync(dir).isDirectory()) throw Error('Unsafe cleanup target');
       if (!fs.existsSync(dir)) continue;
       removable.push({workspaceId: r.workspace_id, dir});
       if (!dryRun) {
