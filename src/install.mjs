@@ -1,3 +1,4 @@
+import {adapter} from '../variants/index.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -15,26 +16,28 @@ function safe(root, rel){
  return full;
 }
 export function readState(root){return JSON.parse(fs.readFileSync(safe(root,'.ai-agents/manifest.json'),'utf8'))}
-export function install(dir, update=false){
+export function install(dir, update=false, variant){
  const root=fs.realpathSync(dir); const manifestPath=safe(root,'.ai-agents/manifest.json'); const configPath=safe(root,'.ai-agents/project.json');
  const old=fs.existsSync(manifestPath)?readState(root):null;
+ const selected=variant??old?.variant??'opencode';const target=adapter(selected);
+ if(old&&selected!==(old.variant??'opencode'))throw Error('Variant change requires a separate project or migration');
  if(update&&!old)throw Error('Run init first');
  if(!update&&old)throw Error('Already installed; use update');
  const files={};const pending=[];
- const stage=(rel,source)=>{
-  const dest=safe(root,rel),data=fs.readFileSync(source);
+ const stage=(rel,source,transform)=>{
+  const dest=safe(root,rel),raw=fs.readFileSync(source),data=transform?Buffer.from(transform(raw.toString('utf8'))):raw;
   if(Object.hasOwn(files,rel))throw Error('Duplicate managed path: '+rel);
   if(fs.existsSync(dest)&&hash(fs.readFileSync(dest))!==old?.files?.[rel])throw Error('Existing or locally modified agent/skill preserved: '+rel);
   files[rel]=hash(data);pending.push([dest,data]);
  };
  let installedSkills=0;
  for(const name of roles()){
-  stage('.opencode/agents/'+name,agentSource(name));
+  stage(target.root+'/agents/'+name,agentSource(name),source=>target.render(name,source));
   const role=name.slice(4,-3),dir=path.join(agentRoot,role,'skills');
   if(!fs.existsSync(dir))continue;
   for(const item of fs.readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){
    if(!item.isDirectory()||!item.name.startsWith('aid-'+role+'-')||!/^aid-[a-z-]+$/.test(item.name))continue;
-   stage('.opencode/skills/'+item.name+'/SKILL.md',path.join(dir,item.name,'SKILL.md'));installedSkills++;
+   stage(target.root+'/skills/'+item.name+'/SKILL.md',path.join(dir,item.name,'SKILL.md'));installedSkills++;
   }
  }
  // Removed upstream roles are deliberately preserved; report rather than delete.
@@ -43,8 +46,8 @@ export function install(dir, update=false){
  for(const [dest,data] of pending){fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,data)}
  fs.mkdirSync(path.dirname(manifestPath),{recursive:true});
  if(!fs.existsSync(configPath))fs.writeFileSync(configPath,JSON.stringify({project:path.basename(root),mode:'development',production:false,githubShipping:false,customAgents:[],maxConcurrentWriters:1,maxRetries:3},null,2)+'\n',{flag:'wx'});
- fs.writeFileSync(manifestPath,JSON.stringify({version,files},null,2)+'\n');
- return {version,installed:roles().length,installedSkills,retained};
+ fs.writeFileSync(manifestPath,JSON.stringify({version,variant:selected,files},null,2)+'\n');
+ return {version,variant:selected,installed:roles().length,installedSkills,retained};
 }
-export function status(dir){const root=fs.realpathSync(dir),m=readState(root);return {version:m.version,managedAgents:Object.keys(m.files).filter(p=>p.startsWith('.opencode/agents/')).length,managedSkills:Object.keys(m.files).filter(p=>p.startsWith('.opencode/skills/')).length,modified:Object.entries(m.files).filter(([rel,digest])=>{const p=safe(root,rel);return !fs.existsSync(p)||hash(fs.readFileSync(p))!==digest}).map(([rel])=>rel)}}
+export function status(dir){const root=fs.realpathSync(dir),m=readState(root);const selected=m.variant??'opencode',target=adapter(selected);return {version:m.version,variant:selected,managedAgents:Object.keys(m.files).filter(p=>p.startsWith(target.root+'/agents/')).length,managedSkills:Object.keys(m.files).filter(p=>p.startsWith(target.root+'/skills/')).length,modified:Object.entries(m.files).filter(([rel,digest])=>{const p=safe(root,rel);return !fs.existsSync(p)||hash(fs.readFileSync(p))!==digest}).map(([rel])=>rel)}}
 export function projectConfig(dir){return JSON.parse(fs.readFileSync(safe(fs.realpathSync(dir),'.ai-agents/project.json'),'utf8'))}
