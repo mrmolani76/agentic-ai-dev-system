@@ -1,0 +1,34 @@
+# Framework integration preparation
+
+This is a read-only onboarding step for an existing development project, before installing or updating the agent system. It does not embed an agent runtime in the application, connect to a provider, register verification checks, or enable shipping. Native clients and sandbox live behavior remain unvalidated.
+
+## Prepare the target
+
+Use a separate development Git worktree of the target project. Preserve its existing branches, databases, volumes, rules and custom agents. Confirm isolated test data and a reviewed launcher before any later execution. The source framework requires Node.js 22.13+; use the locally reviewed framework checkout rather than a published npm package.
+
+From the target root (after making the `ai-agents` CLI available from the reviewed source):
+
+```sh
+ai-agents onboard plan --variant claude
+ai-agents onboard plan --variant cursor --module backend --module frontend
+ai-agents onboard plan --variant opencode
+```
+
+The example module names are placeholders for existing relative directories. The root is always inspected. Explicitly list up to 16 module directories; there is no recursive discovery of arbitrary source trees. Nested Git checkouts and symlink/traversal paths are refused. Existing installations retain their variant unless the operator prepares a separate migration.
+
+## Read the plan
+
+- `modules`: recognized technology profiles, confidence, candidate checks and their working directories, detected package managers, script names (not script bodies), and profile limitations. Initial profile catalog: Laravel, NestJS, Next.js, Nuxt, Python and Flutter. Unknown or mixed frameworks require manual review; Python is a generic profile, not proof of a particular Python web framework.
+- `installation`: the actual installer stages and transaction path validation run in preview mode, with exact destination paths and before/after SHA-256 digests. No target file, directory, SQLite database, journal, command or agent is created by preview. It stops on an installer conflict, rather than simulating an unsafe overwrite. A blocked plan can have no installation preview.
+- `blockers` / `reviews`: existing managed-file conflicts, invalid or ambiguous markers, missing review steps and project policy. A pre-existing unmanaged `AGENTS.md` is an installation blocker; preserve it and prepare a separately reviewed integration/merge strategy. Do not delete it merely to clear the blocker. Existing CI and native agent policies require review even when they do not collide with installation paths.
+- `proposalDigest`: fingerprint of this report, not a durable approval, whole-tree digest, or authorization to install. Re-run immediately before separately authorized installation in an exclusive worktree. The report does not prove the checkout is clean or actually isolated. `executionAuthorized` and `liveValidated` are always false.
+
+## After review (not executed by onboarding)
+
+1. Confirm target project, selected client, exact modules, rules coexistence, and backup/database/volume preservation. Do not use production credentials or existing databases for tests. An unknown framework needs manually reviewed checks; do not assume compatibility.
+2. After explicit installation approval, run the existing `ai-agents init --variant NAME` (or `ai-agents update` for an existing installation) in that isolated worktree. Keep the controller state local. The installer revalidates conflicts; there is no automatic apply of this proposal.
+3. Review a read-only initial task proposal and register a plan through the existing pipeline. Writer scopes must be exact approved project-relative paths. Review project policy, dependencies, environment, and isolation launcher separately.
+4. Review candidate commands before registering independent checks. Root-only `profiles plan/apply` remains unchanged; for nested modules use explicit reviewed `verify register` definitions with the `cwd` shown in the onboarding report. Package-manager differences and missing scripts need operator decisions. Do not execute package-manager scripts, migrations, builds, or tests merely because they were detected. Existing data must be preserved and test data disposable.
+5. Live Claude Code, Cursor and OpenCode behavior, provider access, sandbox termination, and actual external shipping are deferred. Keep these disabled pending separate validation and approval.
+
+The preparation layer is intentionally non-mutating. It does not integrate a specific application or silently adapt existing application rules. The existing source-snapshot credential and file-type restrictions still apply to later execution; do not remove or expose credentials to bypass them.

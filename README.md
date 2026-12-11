@@ -57,3 +57,7 @@ See [custom role and recovery preview](docs/custom-role-recovery-preview.md) for
 ### Offline stabilization
 
 The offline regression suite passed 139/139 tests on Node.js 22.16.0, including local CLI smoke tests for all three installation variants. See [offline stabilization](docs/offline-stabilization.md), [known limitations](docs/known-limitations.md) and [release readiness](docs/release-readiness.md). Live integration is deferred, not passed. No production, live provider, email or release operation is authorized by this result.
+
+### Prepare an existing framework for integration
+
+Before `init` or `update`, use the read-only `ai-agents onboard plan --variant claude` (or `opencode` / `cursor`). For a multi-module project, add `--module backend --module frontend` using actual relative module paths. It previews installer changes, reports existing-rule collisions and proposes framework checks for review; it does not install or launch anything. See [framework onboarding](docs/framework-onboarding.md).

@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {assertDevelopmentPolicy} from '../src/rulebook.mjs';
 const [command,...args]=process.argv.slice(2), root=process.cwd();
-const usage='ai-agents init [--variant opencode|claude|cursor] | update | variants | list | status | work COMMAND | execution COMMAND | start "task" | memory COMMAND | repair COMMAND | verify COMMAND | approval COMMAND | delivery COMMAND | notify COMMAND | models COMMAND | profiles COMMAND | pipeline COMMAND | release plan WORK | release publication COMMAND';
+const usage='ai-agents init [--variant opencode|claude|cursor] | update | variants | list | status | work COMMAND | execution COMMAND | start "task" | memory COMMAND | repair COMMAND | verify COMMAND | approval COMMAND | delivery COMMAND | notify COMMAND | models COMMAND | profiles COMMAND | pipeline COMMAND | onboard plan [--variant NAME] [--module PATH ...] | release plan WORK | release publication COMMAND';
 try{
  switch(command){
  case 'init': case 'update': {
@@ -14,6 +14,10 @@ try{
  case 'install-recover': {
   if(args.length!==1||args[0]!=='--confirmed-reviewed')throw Error('Review journal and confirm exclusive checkout');
   const {recoverInstall}=await import('../src/install-transaction.mjs');console.log(JSON.stringify(recoverInstall(root,{confirmed:true}),null,2));break;
+ }
+ case 'onboard': {
+  const {onboardingCLI}=await import('../core/onboarding/plan.mjs');
+  const plan=onboardingCLI(root,args);console.log(JSON.stringify(plan,null,2));if(plan.state==='blocked')process.exitCode=1;break;
  }
  case 'variants': console.log('opencode\nclaude\ncursor');break;
  case 'list': console.log(roles().map(x=>x.replace(/\.md$/,'')).join('\n'));break;

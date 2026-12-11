@@ -30,9 +30,10 @@ export function recoverInstall(root,{confirmed=false}={}){
   for(const a of actions.reverse()){const now=current(a.p);if(!now||hash(now.bytes)!==a.after)throw Error('Checkout changed during rollback');if(a.old)atomic(a.p,a.old,a.mode);else durableUnlink(a.p);}
   durableUnlink(j);return {state:'rolled-back',restored:actions.length,note:'Empty directories may remain; user files are preserved.'};
 }
-export function installTransaction(root,pending){
+export function installTransaction(root,pending,{preview=false}={}){
   assertNoInstallTransaction(root);const entries=pending.map(([dest,data])=>{const rel=path.relative(root,dest).split(path.sep).join('/'),p=file(root,rel),before=current(p);return {rel,before:before?before.bytes.toString('base64'):null,mode:before?.mode??0o644,beforeHash:before?hash(before.bytes):null,after:hash(data),data};});
   if(new Set(entries.map(e=>e.rel)).size!==entries.length)throw Error('Duplicate transaction path');
+  if(preview)return entries.map(({rel,beforeHash,after})=>({path:rel,operation:beforeHash===null?'create':beforeHash===after?'unchanged':'update',beforeSha256:beforeHash,afterSha256:after}));
   const j=journal(root);if(!fs.existsSync(path.dirname(j))){fs.mkdirSync(path.dirname(j),{mode:0o700});syncDir(root);}publishJournal(j,JSON.stringify({version:2,entries:entries.map(({data,...e})=>e)}));
   try{
     for(const e of entries){const p=file(root,e.rel),now=current(p);if((now?hash(now.bytes):null)!==(e.before===null?null:hash(Buffer.from(e.before,'base64'))))throw Error('Managed path changed during install');atomic(p,e.data,e.mode);}
