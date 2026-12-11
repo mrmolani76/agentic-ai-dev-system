@@ -46,7 +46,7 @@ try{
  case 'verify': {
   const config=projectConfig(root);assertDevelopmentPolicy(config);
   const {verifyCLI}=await import('../core/verification/cli.mjs');
-  console.log(JSON.stringify(verifyCLI(root,config,args),null,2));break;
+  console.log(JSON.stringify(await verifyCLI(root,config,args),null,2));break;
  }
  case 'approval': {
   const config=projectConfig(root);assertDevelopmentPolicy(config);

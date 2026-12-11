@@ -6,6 +6,7 @@ import {propose} from './plan.mjs';
 import {ParallelRuntime} from '../parallel/runtime.mjs';
 import {ParallelRecovery} from '../parallel/recovery.mjs';
 import {Integrator} from '../parallel/integrator.mjs';
+import {VerificationRunner} from '../verification/runner.mjs';
 import {AutomaticRepair} from '../repair/automatic.mjs';
 
 export async function executionCLI(root, variant, config, args) {
@@ -27,9 +28,10 @@ export async function executionCLI(root, variant, config, args) {
       return {work: rest[0], messages: runner.mailbox.history(rest[0])};
     }
     if (cmd === 'run' && rest.length >= 2 && rest[1] === '--confirm-isolated') {
-      let parallel=null,repairPaths=null;
+      let parallel=null,repairPaths=null,verify=false;
       for(let i=2;i<rest.length;i+=2){
         if(rest[i]==='--parallel'&&parallel===null){parallel=Number(rest[i+1]);if(![1,2].includes(parallel))throw Error('Invalid --parallel value');}
+        else if(rest[i]==='--verify'&&!verify&&rest[i+1]==='execute'){verify=true;}
         else if(rest[i]==='--auto-repair-scope'&&repairPaths===null&&rest[i+1]){repairPaths=JSON.parse(fs.readFileSync(rest[i+1],'utf8'));if(!Array.isArray(repairPaths))throw Error('Repair scope must be a JSON array');}
         else throw Error('Unknown or duplicate execution option');
       }
@@ -37,11 +39,16 @@ export async function executionCLI(root, variant, config, args) {
       // auto repair is requested. No implicit unsandboxed debugger fallback.
       const automatic=repairPaths===null?null:new AutomaticRepair(runner);
       if(automatic)automatic.validateScope(rest[0],repairPaths);
-      const result=parallel===null?await runner.run(rest[0],{confirmedIsolated:true}):await new ParallelRuntime(runner,parallel).run(rest[0],{confirmedIsolated:true});
+      let result=parallel===null?await runner.run(rest[0],{confirmedIsolated:true}):await new ParallelRuntime(runner,parallel).run(rest[0],{confirmedIsolated:true});
       if(automatic&&result.state==='blocked'&&!result.projectionError){
         const repair=await automatic.run(rest[0],repairPaths,{confirmedIsolated:true});
-        return {...result,repair,state:repair.state};
+        result={...result,repair,state:repair.state};
       }
+      if(verify&&!result.projectionError&&['verified','verification-pending'].includes(result.state)){
+        const verification=await new VerificationRunner(e,config).run(rest[0],{confirmedIsolated:true,dryRun:false});
+        return {...result,verification,state:verification.state};
+      }
+      if(result.state==='verified')return {...result,state:'verification-pending',schedulerState:'verified'};
       return result;
     }
     if (cmd === 'workers' && rest.length === 1) {
@@ -67,7 +74,7 @@ export async function executionCLI(root, variant, config, args) {
     if (cmd === 'integration' && rest.length === 1) {
       return {work: rest[0], journal: new Integrator(e).journal(rest[0])};
     }
-    throw Error('execution plan REQUEST.json | create PLAN.json | run WORK --confirm-isolated [--parallel N] [--auto-repair-scope PATHS.json] | messages WORK | workers WORK | recover WORK TASK --confirmed-stopped | recover-parallel WORK TASK --confirmed-stopped | reconcile-parallel WORK --confirmed-stopped-and-reviewed | cleanup WORK [--dry-run|--execute --confirmed-stopped] | integration WORK');
+    throw Error('execution plan REQUEST.json | create PLAN.json | run WORK --confirm-isolated [--parallel N] [--auto-repair-scope PATHS.json] [--verify execute] | messages WORK | workers WORK | recover WORK TASK --confirmed-stopped | recover-parallel WORK TASK --confirmed-stopped | reconcile-parallel WORK --confirmed-stopped-and-reviewed | cleanup WORK [--dry-run|--execute --confirmed-stopped] | integration WORK');
   } finally {
     e.close();
   }

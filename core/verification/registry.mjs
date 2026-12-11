@@ -24,7 +24,10 @@ export class CheckRegistry {
     } = def ?? {};
     if (!KINDS.has(kind)) throw Error('Invalid check kind');
     if (!Number.isInteger(timeoutMs) || timeoutMs < 10 || timeoutMs > 900000) throw Error('Invalid timeout');
+    if(typeof required!=='boolean'||!Array.isArray(expectedArtifacts)||expectedArtifacts.some(p=>typeof p!=='string'||p.startsWith('/')||p.split('/').some(x=>!x||x==='.'||x==='..')))throw Error('Invalid required or artifact paths');
+    if(work!==null)this.engine.status(work);
     const cleanArgv = validateArgv(argv);
+    if(!/^[a-zA-Z0-9][a-zA-Z0-9_.+-]*$/.test(cleanArgv[0]))throw Error('Executable must be a native name');
     this.db.prepare(
       'INSERT INTO check_definitions(id,work,kind,argv,cwd,required,timeout_ms,environment_profile,expected_artifacts,acceptance_criteria) VALUES(?,?,?,?,?,?,?,?,?,?)'
     ).run(id, work, kind, JSON.stringify(cleanArgv), cwd, Number(required), timeoutMs, environmentProfile, JSON.stringify(expectedArtifacts), acceptanceCriteria);

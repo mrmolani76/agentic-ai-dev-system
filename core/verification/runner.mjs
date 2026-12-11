@@ -1,79 +1,51 @@
-import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import {CheckRegistry} from './registry.mjs';
+import {runProcess} from '../execution/adapters.mjs';
+import {sourceSnapshot,snapshotDigest,isolationLauncher,prepareWorkspace,launcherEnvironment} from '../parallel/runtime-workspace.mjs';
+import {snapshot,compareSnapshots} from '../execution/snapshot.mjs';
+import {acquireGuard,releaseGuard} from '../security/guard.mjs';
+import {digestJSON,gateWork,roleEvidence,evaluateGates} from './gates.mjs';
 
-/**
- * Observed check runner. Implemented for operator use; this work session does not invoke it.
- * Missing executable => unavailable (never pass).
- */
 export class VerificationRunner {
-  constructor(engine, {resolveExecutable = findOnPath} = {}) {
-    this.engine = engine;
-    this.db = engine.db;
-    this.registry = new CheckRegistry(engine);
-    this.resolveExecutable = resolveExecutable;
+  constructor(engine,config={}){this.engine=engine;this.db=engine.db;this.config=config;this.registry=new CheckRegistry(engine);}
+  async run(work,{dryRun=true,confirmedIsolated=false}={}){
+    const e=this.engine,checks=this.registry.list(work);e.status(work);
+    if(dryRun)return {work,state:'verification-pending',checks:checks.map(c=>({id:c.id,outcome:'skipped'}))};
+    if(!confirmedIsolated)throw Error('Explicit isolated checkout confirmation required');
+    const launcher=isolationLauncher(e.root,this.config),id=acquireGuard(e,'verification',work);
+    let uncertain=false;
+    try{
+      const base=sourceSnapshot(e.root),digest=snapshotDigest(base),gate=gateWork(e,work),roles=roleEvidence(e,gate,digest);
+      if(roles.blockers.length||!checks.some(c=>c.required))return {work,state:'verification-pending',blockers:[...roles.blockers,...(!checks.some(c=>c.required)?['No required checks']:[])]};
+      const session=randomUUID();this.db.prepare('INSERT INTO verification_sessions VALUES(?,?,?,?,?,?,?)').run(session,work,gate,digest,digestJSON(checks),'running',new Date().toISOString());
+      for(const check of checks){
+        const dir=fs.mkdtempSync(path.join(e.dir,'verification-'));const checkout=prepareWorkspace(e.root,{dir},base,this.config);
+        const cwd=check.cwd??'.';if(cwd!=='.'&&(!/^[A-Za-z0-9_.\/-]+$/.test(cwd)||cwd.startsWith('/')||cwd.split('/').some(p=>!p||p==='.'||p==='..')||base.get(cwd)?.kind!=='dir'))throw Error('Check cwd must be an audited project directory');
+        const runId=randomUUID(),started=new Date().toISOString();
+        // Only trusted operator registered commands; sandbox receives no controller credentials.
+        const env={...launcherEnvironment(),AID_CHECK_CWD:cwd,AID_SANDBOX_MODE:'check'};
+        let result;try{result=await runProcess(launcher,['--workspace',checkout.root,'--',...check.argv],{cwd:checkout.root,timeoutMs:check.timeout_ms,env});}catch{result={kind:'uncertain'};}
+        uncertain=!result||!['ok','exit'].includes(result.kind);
+        let outcome=uncertain?'interrupted':result.kind==='ok'?'passed':'failed';
+        let hashes=[];
+        if(!uncertain){
+          // Require checks to leave audited source unchanged; artifacts may be explicitly registered.
+          try{const after=snapshot(checkout.root);const changed=compareSnapshots(checkout.before,after,check.expectedArtifacts);if(changed.violations.length)outcome='failed';
+            for(const rel of check.expectedArtifacts){const p=path.resolve(checkout.root,rel);if(!p.startsWith(checkout.root+path.sep)||!after.get(rel)||after.get(rel).kind!=='file'||!changed.changed.includes(rel))throw Error('Artifact absent');hashes.push({path:rel,digest:after.get(rel).hash});}
+          }catch{outcome='failed';}
+        }
+        const code=result?.kind==='ok'?0:result?.kind==='exit'?result.code:null;
+        // Do not store raw untrusted output/credentials. Hash it for local audit only.
+        const summary=`${outcome}; stdout digest ${createHash('sha256').update(result?.stdout??'').digest('hex')}`;
+        e.tx(()=>{this.db.prepare('INSERT INTO check_runs VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(runId,check.id,work,digest,null,started,new Date().toISOString(),code,outcome,summary,JSON.stringify(hashes),0,outcome==='passed'?null:outcome);this.db.prepare('INSERT INTO verification_session_runs VALUES(?,?)').run(session,runId);e.event(work,null,'independent-check',{check:check.id,run:runId,outcome,digest});});
+        if(uncertain)return {work,state:'recovery-required',guard:id,session,reason:'Check termination uncertain; retain workspace'};
+        if(snapshotDigest(sourceSnapshot(e.root))!==digest)throw Error('Original source changed during checks');
+        // Retain audit copies until explicitly reviewed; never remove project content.
+      }
+      this.db.prepare("UPDATE verification_sessions SET state='finished' WHERE id=?").run(session);
+      const report=evaluateGates(e,work);return {...report,state:report.verified?'verified':'verification-pending'};
+    }finally{if(!uncertain)releaseGuard(e,id);}
   }
-
-  runCheck(work, checkId, {snapshotDigest = null, dryRun = false} = {}) {
-    const def = this.registry.get(checkId);
-    const started = new Date().toISOString();
-    const id = randomUUID();
-    if (dryRun) {
-      return {id, checkId, work, outcome: 'skipped', summary: 'dry-run; not executed', startedAt: started, endedAt: started};
-    }
-    let executable;
-    try {
-      executable = this.resolveExecutable(def.argv[0]);
-    } catch {
-      const ended = new Date().toISOString();
-      this.persist(id, def, work, snapshotDigest, started, ended, null, 'unavailable', 'Executable not found', true);
-      return {id, checkId, outcome: 'unavailable', failureReason: 'Executable not found'};
-    }
-    const root = fs.realpathSync(this.engine.root);
-    const cwd = fs.realpathSync(def.cwd ? path.resolve(root, def.cwd) : root);
-    const relative = path.relative(root,cwd);
-    if (relative==='..' || relative.startsWith('..'+path.sep) || path.isAbsolute(relative)) throw Error('cwd escapes project');
-    const result = spawnSync(executable, def.argv.slice(1), {
-      cwd,
-      encoding: 'utf8',
-      shell: false,
-      timeout: def.timeout_ms,
-      maxBuffer: 1024 * 1024,
-      env: {...process.env, AID_VERIFICATION: '1'},
-    });
-    const ended = new Date().toISOString();
-    const truncated = Boolean(result.error && /maxBuffer/i.test(String(result.error)));
-    let outcome = 'failed';
-    if (result.error && /ETIMEDOUT|timed out/i.test(String(result.error))) outcome = 'interrupted';
-    else if (result.status === 0) outcome = 'passed';
-    else if (result.error && /ENOENT/.test(String(result.error))) outcome = 'unavailable';
-    const summary = ((result.stdout || '') + '\n' + (result.stderr || '')).slice(0, 4000);
-    this.persist(id, def, work, snapshotDigest, started, ended, result.status, outcome, summary, truncated);
-    return {id, checkId, outcome, exitCode: result.status, summary: summary.slice(0, 500)};
-  }
-
-  persist(id, def, work, snapshotDigest, started, ended, exitCode, outcome, summary, truncated) {
-    this.db.prepare(
-      'INSERT INTO check_runs(id,check_id,work,snapshot_digest,attempt,started_at,ended_at,exit_code,outcome,summary,artifact_digests,truncated,failure_reason) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)'
-    ).run(id, def.id, work, snapshotDigest, null, started, ended, exitCode, outcome, summary, '[]', Number(truncated), outcome === 'passed' ? null : summary.slice(0, 500));
-  }
-}
-
-function findOnPath(command) {
-  if (command.includes('/') || command.includes('\\')) {
-    if (!fs.existsSync(command)) throw Error('missing');
-    return command;
-  }
-  const pathEnv = process.env.PATH || '';
-  for (const dir of pathEnv.split(path.delimiter)) {
-    if (!dir || !path.isAbsolute(dir)) continue;
-    const candidate = path.join(dir, command);
-    try {
-      fs.accessSync(candidate, fs.constants.X_OK);
-      return candidate;
-    } catch { /* continue */ }
-  }
-  throw Error('missing');
 }

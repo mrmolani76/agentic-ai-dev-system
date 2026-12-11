@@ -24,7 +24,7 @@ export class VerificationReport {
 
   report(work) {
     const runs = this.evidence.forWork(work);
-    const gates = evaluateGates(this.engine, work, runs);
+    const gates = evaluateGates(this.engine, work);
     const snapshots = this.db.prepare('SELECT * FROM verification_snapshots WHERE work=? ORDER BY at').all(work);
     return {work, runs, gates, snapshots, generatedAt: new Date().toISOString()};
   }

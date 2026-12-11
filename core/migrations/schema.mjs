@@ -1,6 +1,12 @@
 /** Bootstrap additive Phase 05–13 tables. Safe to call on every engine open. */
 export function ensurePhaseSchema(db) {
   db.exec(`
+CREATE TABLE IF NOT EXISTS controller_guard(
+  slot INTEGER PRIMARY KEY CHECK(slot=1), id TEXT UNIQUE NOT NULL, kind TEXT NOT NULL, work TEXT NOT NULL, at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS verification_sessions(
+  id TEXT PRIMARY KEY, work TEXT NOT NULL, gate_work TEXT NOT NULL, digest TEXT NOT NULL, definitions_digest TEXT NOT NULL, state TEXT NOT NULL, at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS verification_session_runs(
+  session TEXT NOT NULL REFERENCES verification_sessions(id), run TEXT NOT NULL REFERENCES check_runs(id), PRIMARY KEY(session,run));
 CREATE TABLE IF NOT EXISTS path_locks(
   work TEXT NOT NULL, path TEXT NOT NULL, task TEXT NOT NULL, attempt INTEGER NOT NULL,
   mode TEXT NOT NULL CHECK(mode IN ('read','write')), leased_at TEXT NOT NULL, expires_at TEXT,
