@@ -42,7 +42,7 @@ export class DeliveryController {
         if(git(this.engine.root,['rev-parse','HEAD']).trim()!==commit)throw Error('Local commit not confirmed');
       }else if(d.operation==='push'){
         commit=d.head;
-        git(this.engine.root,['push','--no-verify',d.url,`${commit}:refs/heads/main`],{remote:true});
+        git(this.engine.root,['push','--no-verify','--no-follow-tags','--recurse-submodules=no',d.url,`${commit}:refs/heads/main`],{remote:true});
         if(remoteHead(this.engine.root,d.url)!==commit)throw Error('Remote confirmation unavailable');
       }else throw Error('Unsupported delivery operation');
       const status=d.operation==='push'?'remote-verified':'local-committed';
