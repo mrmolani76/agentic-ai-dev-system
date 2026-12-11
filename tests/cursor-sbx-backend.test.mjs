@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {validateArgs,commandPlan,lifecycle,auditResult} from '../tools/isolation/cursor-sbx-backend.mjs';
+const name='aid-'+'a'.repeat(32),workspace='/project/.ai-agents/work/checkout',template='example/cursor@sha256:'+'b'.repeat(64),args=['--print','--model','reviewed','--output-format','text','Use installed role .cursor/agents/aid-tester.md'];
+const h=s=>createHash('sha256').update(s).digest('hex');
+test('no default model or extra argument',()=>{assert.deepEqual(validateArgs(['--workspace',workspace,'--','agent',...args],['reviewed']).args,args);assert.throws(()=>validateArgs(['--workspace',workspace,'--','agent',...args,'--yolo'],['reviewed']));});
+test('explicit local lifecycle, no default run or cloud',()=>{const p=commandPlan(name,workspace,template,args,'/workspace');assert.equal(p.create.at(-1),workspace);assert.equal(p.execute.includes('cursor-agent'),true);assert.equal(p.execute.includes('--yolo'),false);assert.deepEqual(p.remove,['rm','--force',name]);});
+test('audit must bind sandbox and host path',()=>assert.throws(()=>auditResult(JSON.stringify({approved:true,name,hostWorkspace:'/other',guestWorkspace:'/workspace'}),name,workspace)));
+function fixture({deny=false,cleanupFail=false}={}){let active=false,executed=false,removed=false;const cfg={template,versionSha256:h('version'),policySha256:h('policy'),settingsSha256:h('settings'),emptyListSha256:h('[]')};const run=a=>{switch(a[0]){case 'version':return {code:0,stdout:'version'};case 'policy':return {code:0,stdout:'policy'};case 'settings':return {code:0,stdout:'settings'};case 'ls':return {code:0,stdout:active?'[1]':'[]'};case 'create':active=true;return {code:0};case 'inspect':return {code:0,stdout:'{}'};case 'exec':executed=true;return {code:0,stdout:'result'};case 'rm':removed=true;active=cleanupFail;return {code:cleanupFail?1:0};default:throw Error('Unexpected command');}};const audit=()=>JSON.stringify({approved:!deny,name,hostWorkspace:workspace,guestWorkspace:'/workspace'});return {go:()=>lifecycle({config:cfg,workspace,args,name,run,audit}),state:()=>({executed,removed})};}
+test('result only after cleanup',()=>{const f=fixture();assert.equal(f.go().stdout,'result');assert.deepEqual(f.state(),{executed:true,removed:true});});
+test('failed audit cleans up without execution',()=>{const f=fixture({deny:true});assert.throws(f.go);assert.deepEqual(f.state(),{executed:false,removed:true});});
+test('cleanup failure blocks output',()=>{const f=fixture({cleanupFail:true});assert.throws(f.go);});
