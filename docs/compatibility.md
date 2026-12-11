@@ -2,9 +2,9 @@
 
 | Component | Requirement | Notes |
 |---|---|---|
-| Installer / agent files | Node.js >= 20 | `package.json` engines |
-| Workflow / SQLite commands | Node.js >= 22.13 | `node:sqlite` (DatabaseSync) |
+| Framework and installer | Node.js >= 22.13 | Runtime uses `node:sqlite` (DatabaseSync) |
 | OS | POSIX preview | Windows not attested |
-| Clients | OpenCode, Claude Code, Cursor | Live native behavior not run in this preview |
-| Delivery | `githubShipping: false` default | Live push refused |
-| Email | mock / dry-run default | No credentials in repo |
+| Offline isolation example | Linux, trusted Docker daemon, pinned prebuilt image | No network or cloud credentials; untested |
+| Clients | OpenCode, Claude Code, Cursor | Live native behavior not run; reviewed external provider-enabled launcher required |
+| Delivery | `githubShipping: false` default | HTTPS GitHub origin, fresh approvals; live push not tested |
+| Email | mock / dry-run default | Optional local MTA; live acceptance not tested |

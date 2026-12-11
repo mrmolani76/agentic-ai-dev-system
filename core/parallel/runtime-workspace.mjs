@@ -16,7 +16,9 @@ export function isolationLauncher(root,config){
   const executable=fs.realpathSync(config.parallelLauncher);
   const rel=path.relative(root,executable);
   if(!rel||(!rel.startsWith('..'+path.sep)&&rel!=='..'&&!path.isAbsolute(rel)))throw Error('Launcher must be outside the target project');
-  if(!fs.statSync(executable).isFile())throw Error('Invalid launcher');
+  const st=fs.statSync(executable);if(!st.isFile()||(st.mode&0o022))throw Error('Launcher must be a trusted non-group/world-writable file');
+  if(typeof process.getuid==='function'&&![0,process.getuid()].includes(st.uid))throw Error('Launcher owner is not trusted');
+  if(typeof config.parallelLauncherSha256!=='string'||!(/^[a-f0-9]{64}$/.test(config.parallelLauncherSha256))||hash(fs.readFileSync(executable))!==config.parallelLauncherSha256)throw Error('Reviewed launcher SHA-256 required; launcher has changed or is not pinned');
   fs.accessSync(executable,fs.constants.X_OK);
   return executable;
 }

@@ -1,14 +1,16 @@
 # Release readiness
 
-**Verdict:** local preview modules for Phases 05–14 are present; **not** release-ready for universal production use.
+**Verdict:** development preview, not release-ready.
 
 | Gate | Status |
 |---|---|
-| Phases 01–04 runtime | published preview (prior) |
-| Phases 05–13 modules + CLI | implemented locally (this pass) |
-| Automated regression suite rerun | not run (operator requested no testing) |
-| Live client/provider matrix | not run |
-| Live delivery / email | disabled / mock |
-| Operator approval to tag/publish | pending |
+| Phases 01–13 | Runtime code present; verification and approval binding implemented in preview |
+| Unified pipeline / delivery / email / profiles | Implementation present; not run |
+| External isolation | Offline reference launcher; cloud-client isolation not attested |
+| Installer rollback | Journal/rollback code present; not tested |
+| Signed release | Local tag implementation only; not run; publication pending |
+| Automated regression suite | Not run |
+| Live client/provider matrix | Not run |
+| Live delivery / email | Not run; defaults remain disabled/mock |
 
-Do not claim full release readiness until live matrix and regression evidence are observed under a fresh authorization.
+See `remaining-development-pass.md` for current implementation and limitations. Never equate scheduler status or the existence of code with release readiness.

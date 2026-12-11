@@ -32,6 +32,7 @@ export function detectProfiles(root) {
 
 function readPkgName(root, dep) {
   try {
+    if(!exists(root,'package.json'))return false;
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
     return Boolean(pkg.dependencies?.[dep] || pkg.devDependencies?.[dep]);
   } catch {

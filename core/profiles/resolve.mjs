@@ -14,6 +14,7 @@ export function listProfileIds() {
 }
 
 export function loadProfile(id) {
+  if(!listProfileIds().includes(id))throw Error('Unknown profile ID');
   const file = path.join(profilesRoot, id, 'profile.json');
   if (!fs.existsSync(file)) throw Error('Unknown profile: ' + id);
   const profile = JSON.parse(fs.readFileSync(file, 'utf8'));

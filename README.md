@@ -47,3 +47,7 @@ npm test
 ```
 
 Requires Node 22.13+ for SQLite-backed suites.
+
+### Current development preview
+
+See [remaining development pass](docs/remaining-development-pass.md) for the integrated pipeline, approved delivery, optional local MTA, profile review, offline launcher, installer recovery and local signed-tag commands. Node.js 22.13+ is required. All live paths remain unvalidated; do not treat this preview as release-ready.

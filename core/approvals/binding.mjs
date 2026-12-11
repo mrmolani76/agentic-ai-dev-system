@@ -1,5 +1,5 @@
 import {evaluateGates} from '../verification/gates.mjs';
-export const BOUND_OPERATIONS=new Set(['local-commit','push','delivery-execute']);
+export const BOUND_OPERATIONS=new Set(['local-commit','push','delivery-execute','release-tag']);
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const commit=s=>typeof s==='string'&&/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(s);
 export function assertBinding(engine,req,expected=null){

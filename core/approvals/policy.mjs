@@ -1,5 +1,5 @@
 export const OPERATIONS = new Set([
-  'local-commit', 'push', 'delivery-prepare', 'delivery-execute', 'destructive-cleanup',
+  'local-commit', 'push', 'delivery-prepare', 'delivery-execute', 'destructive-cleanup', 'release-tag',
 ]);
 
 export function assertOperation(operation) {

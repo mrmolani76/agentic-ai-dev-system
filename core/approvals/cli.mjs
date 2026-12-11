@@ -6,7 +6,7 @@ import {ApprovalConsume} from './consume.mjs';
 import {assertDevelopmentPolicy} from '../../src/rulebook.mjs';
 
 export function approvalCLI(root, config, args) {
-  assertDevelopmentPolicy(config);
+  assertDevelopmentPolicy({...config,githubShipping:false});
   const [cmd, ...rest] = args;
   const e = new WorkflowEngine(root);
   try {

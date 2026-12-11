@@ -39,7 +39,7 @@ export function runProcess(command,args,{cwd,timeoutMs=120000,env=process.env,ma
       if(signal)return finish({kind:'uncertain'});
       // Do not accept a result if any process in the detached group is still alive.
       if(process.platform!=='win32'&&child.pid){try{process.kill(-child.pid,0);return stop();}catch(e){if(e.code!=='ESRCH')return stop();}}
-      finish(code===0?{kind:'ok',stdout:Buffer.concat(chunks).toString('utf8')}:{kind:'exit',code});
+      finish(code===125?{kind:'uncertain'}:code===0?{kind:'ok',stdout:Buffer.concat(chunks).toString('utf8')}:{kind:'exit',code});
     });
     timer=setTimeout(stop,timeoutMs);
   });

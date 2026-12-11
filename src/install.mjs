@@ -1,3 +1,4 @@
+import {assertNoInstallTransaction,installTransaction} from './install-transaction.mjs';
 import {adapter} from '../variants/index.mjs';
 import {rulebookTargets} from './rulebook.mjs';
 import fs from 'node:fs';
@@ -19,6 +20,7 @@ function safe(root, rel){
 export function readState(root){return JSON.parse(fs.readFileSync(safe(root,'.ai-agents/manifest.json'),'utf8'))}
 export function install(dir, update=false, variant){
  const root=fs.realpathSync(dir); const manifestPath=safe(root,'.ai-agents/manifest.json'); const configPath=safe(root,'.ai-agents/project.json');
+ assertNoInstallTransaction(root);
  const old=fs.existsSync(manifestPath)?readState(root):null;
  const selected=variant??old?.variant??'opencode';const target=adapter(selected);
  if(old&&selected!==(old.variant??'opencode'))throw Error('Variant change requires a separate project or migration');
@@ -45,11 +47,10 @@ export function install(dir, update=false, variant){
  // Removed upstream roles are deliberately preserved; report rather than delete.
  const retained=Object.keys(old?.files??{}).filter(x=>!Object.hasOwn(files,x));
  for(const rel of retained){safe(root,rel);files[rel]=old.files[rel]}
- for(const [dest,data] of pending){fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,data)}
- fs.mkdirSync(path.dirname(manifestPath),{recursive:true});
- if(!fs.existsSync(configPath))fs.writeFileSync(configPath,JSON.stringify({project:path.basename(root),mode:'development',production:false,githubShipping:false,customAgents:[],maxConcurrentWriters:1,maxRetries:3},null,2)+'\n',{flag:'wx'});
- fs.writeFileSync(manifestPath,JSON.stringify({version,variant:selected,files},null,2)+'\n');
+ if(!fs.existsSync(configPath))pending.push([configPath,Buffer.from(JSON.stringify({project:path.basename(root),mode:'development',production:false,githubShipping:false,customAgents:[],maxConcurrentWriters:1,maxRetries:3},null,2)+'\n')]);
+ pending.push([manifestPath,Buffer.from(JSON.stringify({version,variant:selected,files},null,2)+'\n')]);
+ installTransaction(root,pending);
  return {version,variant:selected,installed:roles().length,installedSkills,retained};
 }
-export function status(dir){const root=fs.realpathSync(dir),m=readState(root);const selected=m.variant??'opencode',target=adapter(selected);return {version:m.version,variant:selected,rulebookInstalled:rulebookTargets(selected).every(r=>Object.hasOwn(m.files,r.path)),managedAgents:Object.keys(m.files).filter(p=>p.startsWith(target.root+'/agents/')).length,managedSkills:Object.keys(m.files).filter(p=>p.startsWith(target.root+'/skills/')).length,modified:Object.entries(m.files).filter(([rel,digest])=>{const p=safe(root,rel);return !fs.existsSync(p)||hash(fs.readFileSync(p))!==digest}).map(([rel])=>rel)}}
+export function status(dir){const root=fs.realpathSync(dir);assertNoInstallTransaction(root);const m=readState(root);const selected=m.variant??'opencode',target=adapter(selected);return {version:m.version,variant:selected,rulebookInstalled:rulebookTargets(selected).every(r=>Object.hasOwn(m.files,r.path)),managedAgents:Object.keys(m.files).filter(p=>p.startsWith(target.root+'/agents/')).length,managedSkills:Object.keys(m.files).filter(p=>p.startsWith(target.root+'/skills/')).length,modified:Object.entries(m.files).filter(([rel,digest])=>{const p=safe(root,rel);return !fs.existsSync(p)||hash(fs.readFileSync(p))!==digest}).map(([rel])=>rel)}}
 export function projectConfig(dir){return JSON.parse(fs.readFileSync(safe(fs.realpathSync(dir),'.ai-agents/project.json'),'utf8'))}

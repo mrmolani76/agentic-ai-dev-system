@@ -4,12 +4,16 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {assertDevelopmentPolicy} from '../src/rulebook.mjs';
 const [command,...args]=process.argv.slice(2), root=process.cwd();
-const usage='ai-agents init [--variant opencode|claude|cursor] | update | variants | list | status | work COMMAND | execution COMMAND | start "task" | memory COMMAND | repair COMMAND | verify COMMAND | approval COMMAND | delivery COMMAND | notify COMMAND | models COMMAND | profiles COMMAND';
+const usage='ai-agents init [--variant opencode|claude|cursor] | update | variants | list | status | work COMMAND | execution COMMAND | start "task" | memory COMMAND | repair COMMAND | verify COMMAND | approval COMMAND | delivery COMMAND | notify COMMAND | models COMMAND | profiles COMMAND | pipeline COMMAND | release plan WORK';
 try{
  switch(command){
  case 'init': case 'update': {
   if(args.length && (args.length!==2 || args[0]!=='--variant'))throw Error('Use --variant opencode|claude|cursor');
   console.log(JSON.stringify(install(root,command==='update',args[1]),null,2));break;
+ }
+ case 'install-recover': {
+  if(args.length!==1||args[0]!=='--confirmed-reviewed')throw Error('Review journal and confirm exclusive checkout');
+  const {recoverInstall}=await import('../src/install-transaction.mjs');console.log(JSON.stringify(recoverInstall(root,{confirmed:true}),null,2));break;
  }
  case 'variants': console.log('opencode\nclaude\ncursor');break;
  case 'list': console.log(roles().map(x=>x.replace(/\.md$/,'')).join('\n'));break;
@@ -26,12 +30,24 @@ try{
   if(command==='start'){
    if(!args.length)throw Error('Usage: ai-agents start "Describe task"');
    const {propose}=await import('../core/execution/plan.mjs');
-   console.log(JSON.stringify(propose({instruction:args.join(' ')}),null,2));break;
+   const {profileProposal}=await import('../core/profiles/integration.mjs');
+   console.log(JSON.stringify({...propose({instruction:args.join(' ')}),technology:profileProposal(root)},null,2));break;
   }
   const {executionCLI}=await import('../core/execution/cli.mjs');
   const result=await executionCLI(root,s.variant,config,args);console.log(JSON.stringify(result,null,2));
   if(['blocked','recovery-required','waiting','limit-reached','verification-pending'].includes(result.state)||result.projectionError)process.exitCode=1;
   break;
+ }
+ case 'pipeline': {
+  const s=status(root),config=projectConfig(root);assertDevelopmentPolicy(config);
+  if(s.modified.length||!s.rulebookInstalled)throw Error('Review installed rules/agents before running');
+  const {pipelineCLI}=await import('../core/pipeline/cli.mjs');
+  const result=await pipelineCLI(root,s.variant,config,args);console.log(JSON.stringify(result,null,2));
+  if(['blocked','recovery-required','verification-pending','waiting','limit-reached'].includes(result.state))process.exitCode=1;break;
+ }
+ case 'release': {
+  const config=projectConfig(root);assertDevelopmentPolicy({...config,githubShipping:false});
+  const {releaseCLI}=await import('../core/release/cli.mjs');console.log(JSON.stringify(releaseCLI(root,config,args),null,2));break;
  }
  case 'memory': {
   const config=projectConfig(root);assertDevelopmentPolicy(config);
@@ -49,12 +65,12 @@ try{
   console.log(JSON.stringify(await verifyCLI(root,config,args),null,2));break;
  }
  case 'approval': {
-  const config=projectConfig(root);assertDevelopmentPolicy(config);
+  const config=projectConfig(root);assertDevelopmentPolicy({...config,githubShipping:false});
   const {approvalCLI}=await import('../core/approvals/cli.mjs');
   console.log(JSON.stringify(approvalCLI(root,config,args),null,2));break;
  }
  case 'delivery': {
-  const config=projectConfig(root);assertDevelopmentPolicy(config);
+  const config=projectConfig(root);assertDevelopmentPolicy({...config,githubShipping:false});
   const {deliveryCLI}=await import('../core/delivery/cli.mjs');
   console.log(JSON.stringify(deliveryCLI(root,config,args),null,2));break;
  }

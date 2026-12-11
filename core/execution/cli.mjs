@@ -3,6 +3,7 @@ import {WorkflowEngine} from '../workflow/engine.mjs';
 import {WorkTracker} from '../tracking/tracker.mjs';
 import {ExecutionRunner} from './runner.mjs';
 import {propose} from './plan.mjs';
+import {profileProposal} from '../profiles/integration.mjs';
 import {ParallelRuntime} from '../parallel/runtime.mjs';
 import {ParallelRecovery} from '../parallel/recovery.mjs';
 import {Integrator} from '../parallel/integrator.mjs';
@@ -11,7 +12,7 @@ import {AutomaticRepair} from '../repair/automatic.mjs';
 
 export async function executionCLI(root, variant, config, args) {
   const [cmd, ...rest] = args;
-  if (cmd === 'plan' && rest.length === 1) return propose(JSON.parse(fs.readFileSync(rest[0], 'utf8')));
+  if(cmd==='plan'&&rest.length===1){const plan=propose(JSON.parse(fs.readFileSync(rest[0],'utf8')));return {...plan,technology:profileProposal(root)};}
   const e = new WorkflowEngine(root);
   try {
     const tracker = new WorkTracker(e);
@@ -39,7 +40,7 @@ export async function executionCLI(root, variant, config, args) {
       // auto repair is requested. No implicit unsandboxed debugger fallback.
       const automatic=repairPaths===null?null:new AutomaticRepair(runner);
       if(automatic)automatic.validateScope(rest[0],repairPaths);
-      let result=parallel===null?await runner.run(rest[0],{confirmedIsolated:true}):await new ParallelRuntime(runner,parallel).run(rest[0],{confirmedIsolated:true});
+      let result=await new ParallelRuntime(runner,parallel??1).run(rest[0],{confirmedIsolated:true});
       if(automatic&&result.state==='blocked'&&!result.projectionError){
         const repair=await automatic.run(rest[0],repairPaths,{confirmedIsolated:true});
         result={...result,repair,state:repair.state};
