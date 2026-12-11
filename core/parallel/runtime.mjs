@@ -3,6 +3,7 @@ import {Integrator} from './integrator.mjs';
 import {sourceSnapshot,snapshotDigest,sameSnapshot,isolationLauncher,prepareWorkspace,launcherEnvironment} from './runtime-workspace.mjs';
 import {applyBatch} from './apply.mjs';
 import {settleBatchBoundary} from './stop-boundary.mjs';
+import {watchForceStop} from './force-stop.mjs';
 import {snapshot,compareSnapshots} from '../execution/snapshot.mjs';
 import {commandFor} from '../execution/adapters.mjs';
 import {parseResult} from '../execution/result.mjs';
@@ -55,7 +56,18 @@ export class ParallelRuntime {
       for(const w of workers)e.db.prepare("UPDATE worker_attempts SET state='running' WHERE work=? AND task=? AND attempt=?").run(work,w.task.id,w.claim.attempt);
       // Independent native client invocations overlap in wall time. Every exit
       // must be known before any controller-side integration or publication.
-      const outcomes=await Promise.allSettled(workers.map(w=>Promise.resolve().then(()=>r.processRunner(this.launcher,['--workspace',w.root,'--',w.cmd.command,...w.cmd.args],{cwd:w.root,timeoutMs,env:launcherEnvironment()}))));
+      const stop=watchForceStop(e,work,batch.batchId);
+      let outcomes;
+      try{
+        outcomes=await Promise.allSettled(workers.map(w=>Promise.resolve().then(()=>{
+          stop.poll();if(stop.signal.aborted)return {kind:'uncertain'};
+          return r.processRunner(this.launcher,['--workspace',w.root,'--',w.cmd.command,...w.cmd.args],{cwd:w.root,timeoutMs,env:launcherEnvironment(),abortSignal:stop.signal});
+        })));
+        stop.poll();
+      }finally{stop.close();}
+      // A killed launcher does not prove Docker/sbx/provider termination.
+      // Retain claims, locks and workspaces; never consume its output or retry.
+      if(stop.signal.aborted)throw Error('Force-stop requested or polling failed; sandbox termination uncertain');
       if(outcomes.some(o=>o.status!=='fulfilled'||!o.value||!['ok','exit'].includes(o.value.kind)))throw Error('Worker termination uncertain');
       let invalid=false;
       for(let i=0;i<workers.length;i++){

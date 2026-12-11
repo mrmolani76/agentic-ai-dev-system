@@ -27,13 +27,14 @@ export function findExecutable(name,env=process.env) {
   }
   throw Error('Client not installed or not executable: '+name);
 }
-export function runProcess(command,args,{cwd,timeoutMs=120000,env=process.env,maxBytes=LIMIT}={}) {
+export function runProcess(command,args,{cwd,timeoutMs=120000,env=process.env,maxBytes=LIMIT,abortSignal}={}) {
   if(!Number.isSafeInteger(timeoutMs)||timeoutMs<10||timeoutMs>900000)throw Error('Invalid process timeout');
+  if(abortSignal?.aborted)return Promise.resolve({kind:'uncertain'});
   return new Promise((resolve)=>{
     let child;try{child=spawn(command,args,{cwd,env,shell:false,stdio:['ignore','pipe','pipe'],detached:process.platform!=='win32'});}catch{return resolve({kind:'uncertain'});}
     let chunks=[],total=0,done=false,timer;
-    const finish=r=>{if(done)return;done=true;clearTimeout(timer);child.stdout?.destroy();child.stderr?.destroy();resolve(r);};
-    const stop=()=>{try{if(process.platform!=='win32'&&child.pid)process.kill(-child.pid,'SIGKILL');else child.kill('SIGKILL');}catch{};finish({kind:'uncertain'});};
+    const finish=r=>{if(done)return;done=true;clearTimeout(timer);abortSignal?.removeEventListener('abort',stop);child.stdout?.destroy();child.stderr?.destroy();resolve(r);};
+    const stop=()=>{if(done)return;try{if(process.platform!=='win32'&&child.pid)process.kill(-child.pid,'SIGKILL');else child.kill('SIGKILL');}catch{};finish({kind:'uncertain'});};
     const handle=(data,save)=>{if(done)return;total+=data.length;if(total>maxBytes)return stop();if(save)chunks.push(data);};
     child.stdout.on('data',d=>handle(d,true));child.stderr.on('data',d=>handle(d,false));
     child.on('error',()=>finish({kind:'uncertain'}));
@@ -44,5 +45,7 @@ export function runProcess(command,args,{cwd,timeoutMs=120000,env=process.env,ma
       finish(code===125?{kind:'uncertain'}:code===0?{kind:'ok',stdout:Buffer.concat(chunks).toString('utf8')}:{kind:'exit',code});
     });
     timer=setTimeout(stop,timeoutMs);
+    abortSignal?.addEventListener('abort',stop,{once:true});
+    if(abortSignal?.aborted)stop();
   });
 }
