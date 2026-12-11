@@ -1,0 +1,12 @@
+{
+  "id": "python",
+  "version": "1.0.0",
+  "detection": ["pyproject.toml", "requirements.txt", "setup.py"],
+  "roles": ["backend", "database", "tester", "security"],
+  "checks": [
+    {"kind": "unit", "argv": ["pytest"], "required": false, "acceptanceCriteria": "pytest passes in project venv"},
+    {"kind": "unit", "argv": ["python", "-m", "unittest"], "required": false, "acceptanceCriteria": "unittest discover when used"}
+  ],
+  "protectedPaths": [".env", ".venv/", "venv/"],
+  "limitations": ["No global pip installs; use project virtualenv"]
+}

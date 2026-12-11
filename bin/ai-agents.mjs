@@ -4,6 +4,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {assertDevelopmentPolicy} from '../src/rulebook.mjs';
 const [command,...args]=process.argv.slice(2), root=process.cwd();
+const usage='ai-agents init [--variant opencode|claude|cursor] | update | variants | list | status | work COMMAND | execution COMMAND | start "task" | memory COMMAND | repair COMMAND | verify COMMAND | approval COMMAND | delivery COMMAND | notify COMMAND | models COMMAND | profiles COMMAND';
 try{
  switch(command){
  case 'init': case 'update': {
@@ -32,6 +33,46 @@ try{
   if(['blocked','recovery-required','waiting','limit-reached'].includes(result.state)||result.projectionError)process.exitCode=1;
   break;
  }
- default: console.log('ai-agents init [--variant opencode|claude|cursor] | update | variants | list | status | work COMMAND | execution COMMAND | start "task"');if(command)process.exitCode=1;
+ case 'memory': {
+  const config=projectConfig(root);assertDevelopmentPolicy(config);
+  const {memoryCLI}=await import('../core/memory/cli.mjs');
+  console.log(JSON.stringify(memoryCLI(root,args),null,2));break;
+ }
+ case 'repair': {
+  const config=projectConfig(root);assertDevelopmentPolicy(config);
+  const {repairCLI}=await import('../core/repair/cli.mjs');
+  console.log(JSON.stringify(repairCLI(root,config,args),null,2));break;
+ }
+ case 'verify': {
+  const config=projectConfig(root);assertDevelopmentPolicy(config);
+  const {verifyCLI}=await import('../core/verification/cli.mjs');
+  console.log(JSON.stringify(verifyCLI(root,config,args),null,2));break;
+ }
+ case 'approval': {
+  const config=projectConfig(root);assertDevelopmentPolicy(config);
+  const {approvalCLI}=await import('../core/approvals/cli.mjs');
+  console.log(JSON.stringify(approvalCLI(root,config,args),null,2));break;
+ }
+ case 'delivery': {
+  const config=projectConfig(root);assertDevelopmentPolicy(config);
+  const {deliveryCLI}=await import('../core/delivery/cli.mjs');
+  console.log(JSON.stringify(deliveryCLI(root,config,args),null,2));break;
+ }
+ case 'notify': {
+  const config=projectConfig(root);assertDevelopmentPolicy(config);
+  const {notifyCLI}=await import('../core/notifications/cli.mjs');
+  console.log(JSON.stringify(await notifyCLI(root,config,args),null,2));break;
+ }
+ case 'models': {
+  const config=projectConfig(root);assertDevelopmentPolicy(config);
+  const {modelsCLI}=await import('../core/models/cli.mjs');
+  console.log(JSON.stringify(modelsCLI(root,config,args),null,2));break;
+ }
+ case 'profiles': {
+  const config=projectConfig(root);assertDevelopmentPolicy(config);
+  const {profilesCLI}=await import('../core/profiles/cli.mjs');
+  console.log(JSON.stringify(profilesCLI(root,config,args),null,2));break;
+ }
+ default: console.log(usage);if(command)process.exitCode=1;
  }
 }catch(e){console.error(e.message);process.exitCode=1}

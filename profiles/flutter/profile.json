@@ -1,0 +1,12 @@
+{
+  "id": "flutter",
+  "version": "1.0.0",
+  "detection": ["pubspec.yaml"],
+  "roles": ["frontend", "ui-ux", "tester"],
+  "checks": [
+    {"kind": "unit", "argv": ["flutter", "analyze"], "required": false, "acceptanceCriteria": "Analyzer clean"},
+    {"kind": "unit", "argv": ["flutter", "test"], "required": false, "acceptanceCriteria": "Unit/widget tests pass"}
+  ],
+  "protectedPaths": [".env", "android/key.properties"],
+  "limitations": ["Missing emulator/device is unavailable, not pass"]
+}

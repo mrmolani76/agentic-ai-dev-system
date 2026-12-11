@@ -6,5 +6,5 @@ test('common canonical rules in all clients',()=>{for(const v of ['opencode','cl
 test('unknown client refused',()=>assert.throws(()=>rulebookTargets('other'),/Unknown variant/));
 test('development config accepts bounded retries',()=>{for(let n=0;n<=3;n++)assert.equal(assertDevelopmentPolicy({...defaults,maxRetries:n}),true)});
 test('production, shipping and invalid mode fail closed',()=>{for(const change of [{production:true},{githubShipping:true},{mode:'production'},{production:undefined}])assert.throws(()=>assertDevelopmentPolicy({...defaults,...change}),/development/);assert.throws(()=>assertDevelopmentPolicy(null))});
-test('parallel writers prohibited',()=>{for(const n of [0,2,undefined])assert.throws(()=>assertDevelopmentPolicy({...defaults,maxConcurrentWriters:n}),/one writer/)});
+test('parallel writers prohibited without isolation',()=>{for(const n of [0,undefined])assert.throws(()=>assertDevelopmentPolicy({...defaults,maxConcurrentWriters:n}),/maxConcurrentWriters|one writer|integer/);assert.throws(()=>assertDevelopmentPolicy({...defaults,maxConcurrentWriters:2}),/isolation/);assert.equal(assertDevelopmentPolicy({...defaults,maxConcurrentWriters:2,isolationVerified:true}),true);});
 test('invalid retry policy refused',()=>{for(const n of [-1,4,1.5,'3',undefined])assert.throws(()=>assertDevelopmentPolicy({...defaults,maxRetries:n}),/Retry limit/)});

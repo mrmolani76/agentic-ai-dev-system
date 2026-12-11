@@ -1,0 +1,12 @@
+{
+  "id": "laravel",
+  "version": "1.0.0",
+  "detection": ["composer.json", "artisan"],
+  "roles": ["backend", "database", "tester", "security"],
+  "checks": [
+    {"kind": "unit", "argv": ["php", "artisan", "test"], "required": true, "acceptanceCriteria": "PHPUnit/Pest suite passes on disposable DB"},
+    {"kind": "security", "argv": ["php", "artisan", "route:list"], "required": false, "acceptanceCriteria": "Routes enumerable without secrets"}
+  ],
+  "protectedPaths": [".env", "storage/oauth-*.key"],
+  "limitations": ["No production migrate; test DB must be disposable"]
+}
