@@ -23,7 +23,7 @@ export class ParallelRuntime {
     if(!Number.isSafeInteger(timeoutMs)||timeoutMs<10||timeoutMs>900000)throw Error('Invalid timeout');
     const r=this.runner,e=this.engine,plan=r.plan(work),state=e.status(work);
     if(state.tasks.length!==plan.tasks.length||state.tasks.some(t=>{const p=plan.tasks.find(x=>x.id===t.id);return !p||p.role!==t.role||p.objective!==t.objective||p.writer!==Boolean(t.writer)||!same(p.deps,JSON.parse(t.deps));}))throw Error('Persisted task definitions do not match reviewed plan');
-    if(['verified','blocked'].includes(state.state))return {work,state:state.state};
+    if(['verified','blocked','cancelled'].includes(state.state))return {work,state:state.state};
     if(e.db.prepare("SELECT 1 FROM tasks WHERE state='running' LIMIT 1").get())return {work,state:'recovery-required',reason:'A project claim is still running'};
     if(e.db.prepare("SELECT 1 FROM parallel_batches WHERE state IN ('preparing','running','integrating','recovery-required') LIMIT 1").get())return {work,state:'recovery-required',reason:'An interrupted batch requires reconciliation'};
     if(e.db.prepare('SELECT 1 FROM path_locks LIMIT 1').get())return {work,state:'recovery-required',reason:'Outstanding path reservations require review'};
@@ -31,7 +31,7 @@ export class ParallelRuntime {
     const batch=this.scheduler.proposeBatch(work,plan,{confirmedIsolated:true});
     if(!batch.tasks.length)return {work,state:'waiting'};
     const claims=e.claimParallel(work,batch.tasks.map(t=>t.id),{maxWriters:batch.maxWriters,batchId:batch.batchId});
-    if(!claims.length){this.batchState(batch.batchId,'not-claimed');return {work,state:'waiting'};}
+    if(!claims.length){this.batchState(batch.batchId,'not-claimed');return {work,state:e.cancellation(work)?'cancelled':'waiting'};}
     const workers=[];
     try{
       this.batchState(batch.batchId,'preparing');

@@ -36,7 +36,7 @@ export class ParallelScheduler {
     const maxW = this.maxWriters();
     const maxA = this.maxAgents();
     const state = this.engine.status(work);
-    if (['verified', 'blocked'].includes(state.state)) return {work, state: state.state, tasks: []};
+    if (['verified', 'blocked', 'cancelled'].includes(state.state)) return {work, state: state.state, tasks: []};
     if (state.tasks.some(t => t.state === 'running')) return {work, state: 'recovery-required', tasks: []};
 
     const byId = new Map(state.tasks.map(t => [t.id, t]));

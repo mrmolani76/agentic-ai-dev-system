@@ -1,3 +1,4 @@
+import {checkPlanRoles} from '../roles/registry.mjs';
 import {randomUUID} from 'node:crypto';
 import {Mailbox,MAX_PROMPT_BYTES} from '../communication/mailbox.mjs';
 import {validatePlan} from './plan.mjs';
@@ -17,8 +18,8 @@ export class ExecutionRunner {
     this.db.exec(`CREATE TABLE IF NOT EXISTS execution_plans(work TEXT PRIMARY KEY REFERENCES works(id), spec TEXT NOT NULL, variant TEXT NOT NULL); CREATE TABLE IF NOT EXISTS execution_results(work TEXT NOT NULL, task TEXT NOT NULL, attempt INTEGER NOT NULL, result TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY(work,task,attempt), FOREIGN KEY(work,task) REFERENCES tasks(work,id));`);
     this.mailbox=new Mailbox(engine);
   }
-  create(input,onCreate){const plan=validatePlan(input);const work=this.engine.create(plan.instruction,plan.tasks,id=>{this.db.prepare('INSERT INTO execution_plans VALUES(?,?,?)').run(id,JSON.stringify(plan),this.variant);onCreate?.(id);});return {work};}
-  plan(work){const row=this.db.prepare('SELECT * FROM execution_plans WHERE work=?').get(work);if(!row)throw Error('Unknown execution work');if(row.variant!==this.variant)throw Error('Execution variant mismatch');return validatePlan(JSON.parse(row.spec));}
+  create(input,onCreate){const plan=checkPlanRoles(this.config,validatePlan(input));const work=this.engine.create(plan.instruction,plan.tasks,id=>{this.db.prepare('INSERT INTO execution_plans VALUES(?,?,?)').run(id,JSON.stringify(plan),this.variant);onCreate?.(id);});return {work};}
+  plan(work){const row=this.db.prepare('SELECT * FROM execution_plans WHERE work=?').get(work);if(!row)throw Error('Unknown execution work');if(row.variant!==this.variant)throw Error('Execution variant mismatch');return checkPlanRoles(this.config,validatePlan(JSON.parse(row.spec)));}
   finalize(work,task,token,r,{validResponse=false,plan=this.plan(work),sourceDigest=null}={}){
     const clean=scrub(r),evidence=JSON.stringify({summary:clean.summary,evidence:clean.evidence,findings:clean.findings,blockers:clean.blockers,changedFiles:clean.changedFiles});
     // Writers are never blindly retried after a failed run: their checkout may have changed.
@@ -39,7 +40,7 @@ export class ExecutionRunner {
     if(!Number.isSafeInteger(timeoutMs)||timeoutMs<10||timeoutMs>900000)throw Error('Invalid timeout');
     const plan=this.plan(work),state=this.engine.status(work);
     if(state.tasks.length!==plan.tasks.length||state.tasks.some(t=>{const p=plan.tasks.find(x=>x.id===t.id);return !p||p.role!==t.role||p.objective!==t.objective||p.writer!==Boolean(t.writer)||!same(p.deps,JSON.parse(t.deps));}))throw Error('Persisted task definitions do not match reviewed plan');
-    if(['verified','blocked'].includes(state.state))return {work,state:state.state};
+    if(['verified','blocked','cancelled'].includes(state.state))return {work,state:state.state};
     if(state.tasks.some(t=>t.state==='running'))return {work,state:'recovery-required'};
     const executable=this.resolveExecutable(commandFor(this.variant,plan.tasks[0],'preflight').command);
     // Refuse collisions and unsupported checkout before claiming a task.

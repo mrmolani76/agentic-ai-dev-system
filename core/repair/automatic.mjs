@@ -66,6 +66,7 @@ export class AutomaticRepair {
     // Work, attempt, budget reservation and linkage are a single DB transaction.
     const {work:child}=this.childRunner.create({instruction:original.instruction,tasks},id=>{
       this.assertIdle();
+      if(this.engine.cancellation(root)||this.engine.cancellation(failed))throw Error('Work cancelled by operator');
       if(this.digest()!==info.digest)throw Error('Source changed before repair reservation');
       if(this.db.prepare("SELECT 1 FROM repair_cycles WHERE state='running' LIMIT 1").get())throw Error('An existing repair cycle requires reconciliation');
       const used=this.history.totalAttempts(root);if(used>=this.limit)throw Error('Repair budget exhausted');attempt=used+1;

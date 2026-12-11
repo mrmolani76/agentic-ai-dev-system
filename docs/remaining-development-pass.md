@@ -33,4 +33,4 @@ CLI execution, including single-worker execution, now requires a reviewed extern
 
 ## Remaining before release
 
-Actual regression, fixture and three-client integration matrix; provider-enabled isolation and policy enforcement; independent CI observation, actual GitHub/email smoke tests with permission; provider billing evidence; remote tag publication and signing environment validation; legacy custom role manifests, delegation allowlists, cancellation/lease management and migration recovery. No full completion percentage is asserted.
+Actual regression, fixture and three-client integration matrix; provider-enabled isolation and policy enforcement; independent CI observation, actual GitHub/email smoke tests with permission; provider billing evidence; remote tag publication and signing environment validation; native custom agent installation, client-side delegation enforcement, live cancellation/lease management and versioned migration recovery. See `custom-role-recovery-preview.md` for the read-only specialization and quiescent cancellation preview. No full completion percentage is asserted.

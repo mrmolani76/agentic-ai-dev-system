@@ -27,7 +27,7 @@ export function evaluateGates(engine,work){
   const digest=snapshotDigest(sourceSnapshot(engine.root)),gate=gateWork(engine,work);
   const roles=roleEvidence(engine,gate,digest),checks=new CheckRegistry(engine).list(work),defs=digestJSON(checks);
   const session=engine.db.prepare('SELECT * FROM verification_sessions WHERE work=? ORDER BY rowid DESC LIMIT 1').get(work);
-  const blockers=[...roles.blockers];const runs=session?engine.db.prepare('SELECT r.* FROM verification_session_runs s JOIN check_runs r ON r.id=s.run WHERE s.session=? ORDER BY r.check_id').all(session.id):[];
+  const blockers=[...roles.blockers,...(engine.cancellation(work)?['Work cancelled by operator']:[])];const runs=session?engine.db.prepare('SELECT r.* FROM verification_session_runs s JOIN check_runs r ON r.id=s.run WHERE s.session=? ORDER BY r.check_id').all(session.id):[];
   if(!checks.some(c=>c.required))blockers.push('No required independent checks registered');
   if(!session||session.state!=='finished'||session.gate_work!==gate||session.digest!==digest||session.definitions_digest!==defs)blockers.push('No complete verification session for current source and definitions');
   if(session&&engine.db.prepare('SELECT 1 FROM check_invalidations WHERE work=? AND at>=? LIMIT 1').get(work,session.at))blockers.push('Checks invalidated after session start');

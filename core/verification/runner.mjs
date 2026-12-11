@@ -18,6 +18,7 @@ export class VerificationRunner {
     let uncertain=false;
     try{
       const base=sourceSnapshot(e.root),digest=snapshotDigest(base),gate=gateWork(e,work),roles=roleEvidence(e,gate,digest);
+      if(e.cancellation(work))return {work,state:'cancelled',blockers:['Work cancelled by operator']};
       if(roles.blockers.length||!checks.some(c=>c.required))return {work,state:'verification-pending',blockers:[...roles.blockers,...(!checks.some(c=>c.required)?['No required checks']:[])]};
       const session=randomUUID();this.db.prepare('INSERT INTO verification_sessions VALUES(?,?,?,?,?,?,?)').run(session,work,gate,digest,digestJSON(checks),'running',new Date().toISOString());
       for(const check of checks){

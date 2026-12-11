@@ -15,12 +15,12 @@ function status(engine,work){
   const notifications=engine.db.prepare('SELECT id,event_type,state FROM notification_outbox WHERE work=? ORDER BY created_at').all(work);
   const guard=engine.db.prepare('SELECT kind,work,id FROM controller_guard').get()??null;
   const interrupted=engine.db.prepare("SELECT 1 FROM parallel_batches WHERE work=? AND state IN ('preparing','running','integrating','recovery-required') LIMIT 1").get(work)||repairs.some(r=>r.state==='running');
-  const state=guard||interrupted?'recovery-required':verification.gates.verified?'verified-local':scheduler.state==='verified'||repairs.some(r=>r.state==='role-gates-passed')?'verification-pending':scheduler.state;
+  const state=scheduler.state==='cancelled'?'cancelled':guard||interrupted?'recovery-required':verification.gates.verified?'verified-local':scheduler.state==='verified'||repairs.some(r=>r.state==='role-gates-passed')?'verification-pending':scheduler.state;
   return {work,state,scheduler,verification,approvals,deliveries,repairs,notifications,guard,technology:profileProposal(engine.root,work),note:'Local verification and remote shipping are separate; this command never commits, pushes or sends mail.'};
 }
 function queue(engine,config,work,state){
   if(config.workflowNotifications!==true)return [];
-  const event=state==='verified-local'?'work-completed':state==='blocked'||state==='recovery-required'?'work-blocked':state==='verification-pending'?'verification-pending':null;
+  const event=state==='verified-local'?'work-completed':state==='blocked'||state==='recovery-required'||state==='cancelled'?'work-blocked':state==='verification-pending'?'verification-pending':null;
   return event?new NotificationOutbox(engine).enqueueEvent(work,event,state):[];
 }
 export async function pipelineCLI(root,variant,config,args){
@@ -34,7 +34,7 @@ export async function pipelineCLI(root,variant,config,args){
     const preflight=new WorkflowEngine(root);try{preflight.status(rest[0]);if(!new CheckRegistry(preflight).list(rest[0]).some(c=>c.required))throw Error('Register at least one reviewed required independent check before pipeline run');}finally{preflight.close();}
     const result=await executionCLI(root,variant,config,['run',...rest,'--verify','execute']);
     const engine=new WorkflowEngine(root);try{
-      const summary=status(engine,rest[0]);if(['recovery-required','blocked','waiting','limit-reached'].includes(result.state))summary.state=result.state;let queued=[];try{queued=queue(engine,config,rest[0],summary.state);}catch{return {...summary,result,notificationWarning:'Work persisted; notification queue could not be updated'};}
+      const summary=status(engine,rest[0]);if(['recovery-required','blocked','cancelled','waiting','limit-reached'].includes(result.state))summary.state=result.state;let queued=[];try{queued=queue(engine,config,rest[0],summary.state);}catch{return {...summary,result,notificationWarning:'Work persisted; notification queue could not be updated'};}
       return {...summary,result,queued};
     }finally{engine.close();}
   }

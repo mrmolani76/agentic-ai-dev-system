@@ -50,7 +50,7 @@ const workLink=id=>`- [${id}](../agent-runs/tracker/${id}.md)`;
 const noteLine=n=>`- ${display(n.at)} | ${display(n.work)}${n.task?' / '+display(n.task):''} | ${display(n.title)}: ${display(n.detail)}${n.paths.length?' | Paths: '+n.paths.map(display).join(', '):''}`;
 function bucket(status,tasks) {
  if(status==='verified')return 'completed';
- if(status==='blocked')return 'blocked';
+ if(status==='blocked'||status==='cancelled')return 'blocked';
  if(status==='inprogress'||tasks.some(t=>t.attempts>0))return 'inprogress';
  return 'todo';
 }

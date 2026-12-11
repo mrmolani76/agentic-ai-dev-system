@@ -1,6 +1,16 @@
 /** Bootstrap additive Phase 05–13 tables. Safe to call on every engine open. */
 export function ensurePhaseSchema(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL);`);
+  const history=db.prepare('SELECT version,name FROM schema_migrations ORDER BY version').all();
+  const known=['additive-baseline','phase-16-recovery'];
+  if(history.some((row,i)=>row.version!==i+1||row.name!==known[i]||i>=known.length))throw Error('Unknown or inconsistent schema migration history; use a compatible framework');
   db.exec(`
+CREATE TABLE IF NOT EXISTS work_cancellations(
+  work TEXT PRIMARY KEY REFERENCES works(id), reason TEXT NOT NULL, at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS task_leases(
+  work TEXT NOT NULL, task TEXT NOT NULL, token TEXT NOT NULL, attempt INTEGER NOT NULL,
+  issued_at TEXT NOT NULL, expires_at TEXT NOT NULL, PRIMARY KEY(work,task),
+  FOREIGN KEY(work,task) REFERENCES tasks(work,id));
 CREATE TABLE IF NOT EXISTS controller_guard(
   slot INTEGER PRIMARY KEY CHECK(slot=1), id TEXT UNIQUE NOT NULL, kind TEXT NOT NULL, work TEXT NOT NULL, at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS verification_sessions(
@@ -113,4 +123,5 @@ CREATE TABLE IF NOT EXISTS usage_records(
   id TEXT PRIMARY KEY, work TEXT, tokens INTEGER, cost_estimate REAL,
   currency TEXT, source TEXT NOT NULL, at TEXT NOT NULL, note TEXT);
 `);
+  for(let i=history.length;i<known.length;i++)db.prepare('INSERT INTO schema_migrations VALUES(?,?,?)').run(i+1,known[i],new Date().toISOString());
 }

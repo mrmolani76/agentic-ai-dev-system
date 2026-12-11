@@ -1,3 +1,4 @@
+import {rolePolicy,checkTaskRole} from '../roles/registry.mjs';
 import {MAX_PROMPT_BYTES} from '../communication/mailbox.mjs';
 import {MemoryStore} from '../memory/store.mjs';
 import {MemoryRetrieve} from '../memory/retrieve.mjs';
@@ -8,7 +9,9 @@ import {taskPrompt,commandFor} from './adapters.mjs';
 // This controller is intentionally opt-in. Neither memory nor routing grants
 // authority, expands paths, changes role contracts, or enables remote shipping.
 export function prepareRuntimeContext(engine, config, variant, work, task, instruction, context) {
-  const render=memory=>taskPrompt(work,task,instruction,context.results,context.messages,memory);
+  const specialization=checkTaskRole(rolePolicy(config),task);
+  const render=memory=>taskPrompt(work,task,instruction,context.results,context.messages,memory,specialization);
+  if(specialization)engine.event(work,task.id,'custom-role-selected',{id:specialization.id,digest:specialization.digest,baseRole:specialization.baseRole});
   // The OpenCode supervisor wrapper also consumes bytes. Check the full argv,
   // not just the inner prompt, before appending optional memory.
   const fits=(prompt,model=null)=>Buffer.byteLength(prompt,'utf8')<=MAX_PROMPT_BYTES &&

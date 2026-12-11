@@ -9,6 +9,7 @@
 | External isolation | Offline reference launcher; cloud-client isolation not attested |
 | Installer rollback | Journal/rollback code present; not tested |
 | Signed release | Local signed tag and separately approved remote tag publication implemented; not run |
+| Custom specializations / scheduler allowlist / quiescent cancellation | Implementation present; not run; native custom agents and live cancellation remain open |
 | Automated regression suite | Not run |
 | Live client/provider matrix | Not run |
 | Live delivery / email | Not run; defaults remain disabled/mock |

@@ -12,7 +12,7 @@ import {AutomaticRepair} from '../repair/automatic.mjs';
 
 export async function executionCLI(root, variant, config, args) {
   const [cmd, ...rest] = args;
-  if(cmd==='plan'&&rest.length===1){const plan=propose(JSON.parse(fs.readFileSync(rest[0],'utf8')));return {...plan,technology:profileProposal(root)};}
+  if(cmd==='plan'&&rest.length===1){const plan=propose(JSON.parse(fs.readFileSync(rest[0],'utf8')),config);return {...plan,technology:profileProposal(root)};}
   const e = new WorkflowEngine(root);
   try {
     const tracker = new WorkTracker(e);

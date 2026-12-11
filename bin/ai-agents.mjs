@@ -31,11 +31,11 @@ try{
    if(!args.length)throw Error('Usage: ai-agents start "Describe task"');
    const {propose}=await import('../core/execution/plan.mjs');
    const {profileProposal}=await import('../core/profiles/integration.mjs');
-   console.log(JSON.stringify({...propose({instruction:args.join(' ')}),technology:profileProposal(root)},null,2));break;
+   console.log(JSON.stringify({...propose({instruction:args.join(' ')},config),technology:profileProposal(root)},null,2));break;
   }
   const {executionCLI}=await import('../core/execution/cli.mjs');
   const result=await executionCLI(root,s.variant,config,args);console.log(JSON.stringify(result,null,2));
-  if(['blocked','recovery-required','waiting','limit-reached','verification-pending'].includes(result.state)||result.projectionError)process.exitCode=1;
+  if(['blocked','cancelled','recovery-required','waiting','limit-reached','verification-pending'].includes(result.state)||result.projectionError)process.exitCode=1;
   break;
  }
  case 'pipeline': {
@@ -43,7 +43,7 @@ try{
   if(s.modified.length||!s.rulebookInstalled)throw Error('Review installed rules/agents before running');
   const {pipelineCLI}=await import('../core/pipeline/cli.mjs');
   const result=await pipelineCLI(root,s.variant,config,args);console.log(JSON.stringify(result,null,2));
-  if(['blocked','recovery-required','verification-pending','waiting','limit-reached'].includes(result.state))process.exitCode=1;break;
+  if(['blocked','cancelled','recovery-required','verification-pending','waiting','limit-reached'].includes(result.state))process.exitCode=1;break;
  }
  case 'release': {
   const config=projectConfig(root);assertDevelopmentPolicy({...config,githubShipping:false});
@@ -57,7 +57,7 @@ try{
  case 'repair': {
   const config=projectConfig(root);assertDevelopmentPolicy(config);
   const {repairCLI}=await import('../core/repair/cli.mjs');
-  const result=await repairCLI(root,config,args);console.log(JSON.stringify(result,null,2));if(['blocked','recovery-required','verification-pending'].includes(result.state))process.exitCode=1;break;
+  const result=await repairCLI(root,config,args);console.log(JSON.stringify(result,null,2));if(['blocked','cancelled','recovery-required','verification-pending'].includes(result.state))process.exitCode=1;break;
  }
  case 'verify': {
   const config=projectConfig(root);assertDevelopmentPolicy(config);

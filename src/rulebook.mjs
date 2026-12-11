@@ -1,3 +1,4 @@
+import {rolePolicy} from '../core/roles/registry.mjs';
 // Shared rulebook destinations and fail-closed development policy.
 export function rulebookTargets(variant) {
   const canonical = { path: 'AGENTS.md' };
@@ -23,5 +24,6 @@ export function assertDevelopmentPolicy(config) {
   for (const key of ['runtimeMemory','runtimeModelRouting','workflowNotifications','emailShipping']) {
     if (config[key] !== undefined && typeof config[key] !== 'boolean') throw Error(`${key} must be boolean`);
   }
+  rolePolicy(config);
   return true;
 }

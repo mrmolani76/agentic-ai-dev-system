@@ -44,6 +44,7 @@ export class RepairController {
 
   run(work, {confirmIsolated = false, cycleId = null} = {}) {
     if (confirmIsolated !== true) throw Error('repair run requires --confirm-isolated');
+    if(this.engine.cancellation(work))throw Error('Work cancelled by operator');
     if(this.db.prepare("SELECT 1 FROM repair_cycles WHERE work=? AND category='automatic'").get(work)||this.db.prepare('SELECT 1 FROM repair_attempts WHERE repair_task=?').get(work))throw Error('Automatic repair history exists; use status or reconciliation');
     let proposal;
     if (cycleId) {
@@ -69,6 +70,7 @@ export class RepairController {
     const attempt = used + 1;
     const attemptId = randomUUID();
     this.engine.tx(() => {
+      if(this.engine.cancellation(work))throw Error('Work cancelled by operator');
       this.db.prepare(
         'INSERT INTO repair_attempts(id,cycle,attempt,repair_task,fingerprint,state,at,detail) VALUES(?,?,?,?,?,?,?,?)'
       ).run(attemptId, proposal.cycleId, attempt, null, proposal.fingerprint, 'authorized', new Date().toISOString(), JSON.stringify({note: 'Repair authorized within prior scope; launch debugger via fresh reviewed plan'}));

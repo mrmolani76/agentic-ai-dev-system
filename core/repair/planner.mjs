@@ -13,6 +13,7 @@ export class RepairPlanner {
 
   propose(work) {
     const status = this.engine.status(work);
+    if(status.state==='cancelled')return {work,proposals:[],note:'Work cancelled by operator'};
     const failed = status.tasks.filter(t => ['failed', 'blocked'].includes(t.state));
     if (!failed.length) return {work, proposals: [], note: 'No failed or blocked tasks'};
     const proposals = [];
@@ -50,6 +51,7 @@ export class RepairPlanner {
     if (used >= this.maxRetries) throw Error('Repair retry budget exhausted');
     const id = randomUUID();
     this.engine.tx(() => {
+      if(this.engine.cancellation(work))throw Error('Work cancelled by operator');
       this.db.prepare(
         'INSERT INTO repair_cycles(id,work,failing_task,category,state,attempts,created_at,detail) VALUES(?,?,?,?,?,?,?,?)'
       ).run(id, work, proposal.taskId, proposal.classification.category, 'proposed', 0, new Date().toISOString(), JSON.stringify(proposal));
