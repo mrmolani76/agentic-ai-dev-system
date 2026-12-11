@@ -60,7 +60,7 @@ export class ParallelRuntime {
       let invalid=false;
       for(let i=0;i<workers.length;i++){
         const w=workers[i],o=outcomes[i].value;
-        w.after=snapshot(w.root);w.diff=compareSnapshots(w.before,w.after,w.task.allowedPaths);
+        w.after=snapshot(w.root);w.diff=compareSnapshots(w.before,w.after,w.task.allowedPaths,{allowDirectoryDeletion:w.task.writer});
         try{
           if(o.kind!=='ok'||w.diff.violations.length)throw Error('Worker exit or scope violation');
           w.result=parseResult(o.stdout,work,w.task);
@@ -86,7 +86,7 @@ export class ParallelRuntime {
         r.finalize(work,w.task,w.claim.token,w.result,{validResponse:true,plan,sourceDigest:integration.digest});
       }
       this.batchState(batch.batchId,'integrated');
-      return r.project({work,state:e.status(work).state,batchId:batch.batchId,integratedPaths:integration.paths});
+      return r.project({work,state:e.status(work).state,batchId:batch.batchId,integratedPaths:integration.paths,removedDirectories:integration.removedDirectories});
     }catch{
       // Keep any active claims/locks and workspaces for explicit reconciliation.
       // No blind retry, automatic rollback, or cleanup of an uncertain apply.

@@ -17,15 +17,22 @@ export function snapshot(root,{maxEntries=25000,maxBytes=256*1024*1024,excludeRo
   }
   walk(root);return entries;
 }
-export function compareSnapshots(before,after,allowedPaths){
-  const changed=[],violations=[];
+export function compareSnapshots(before,after,allowedPaths,{allowDirectoryDeletion=false}={}){
+  const changed=[],violations=[],deletedDirectories=[];
+  const approved=new Set(allowedPaths);
   for(const p of new Set([...before.keys(),...after.keys()])){
     const a=before.get(p),b=after.get(p);if(JSON.stringify(a)===JSON.stringify(b))continue;
     if(a?.kind==='dir'||b?.kind==='dir'){
       if(!a&&b?.kind==='dir'&&allowedPaths.some(x=>x.startsWith(p+'/')))continue;
+      // No prefix/wildcard permission: the directory and every original
+      // descendant must be individually approved and absent after the run.
+      if(allowDirectoryDeletion&&a?.kind==='dir'&&!b&&approved.has(p)&&
+        [...before.keys()].every(x=>!x.startsWith(p+'/')||(approved.has(x)&&!after.has(x)))){
+        deletedDirectories.push(p);continue;
+      }
       violations.push(p);continue;
     }
     changed.push(p);if(!allowedPaths.includes(p))violations.push(p);
   }
-  return {changed:changed.sort(),violations:violations.sort()};
+  return {changed:changed.sort(),violations:violations.sort(),...(allowDirectoryDeletion?{deletedDirectories:deletedDirectories.sort()}: {})};
 }
