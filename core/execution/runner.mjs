@@ -4,6 +4,7 @@ import {validatePlan} from './plan.mjs';
 import {commandFor,findExecutable,runProcess,taskPrompt} from './adapters.mjs';
 import {parseResult} from './result.mjs';
 import {snapshot,compareSnapshots} from './snapshot.mjs';
+import {prepareRuntimeContext} from './runtime-context.mjs';
 const same=(a,b)=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
 const textSafe=s=>String(s).replace(/\b(?:gh[pousr]_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_-]{16,})\b/g,'[REDACTED]').replace(/\b(bearer\s+)[^\s,;]+/gi,'$1[REDACTED]').replace(/\b((?:password|secret|api[_ -]?key|access[_ -]?token|token)\s*[:=]\s*)[^\s,;]+/gi,'$1[REDACTED]');
 function scrub(r){return Object.fromEntries(Object.entries(r).map(([k,v])=>[k,['workId','taskId','role','status','changedFiles'].includes(k)?v:Array.isArray(v)?v.map(textSafe):textSafe(v)]));}
@@ -45,9 +46,17 @@ export class ExecutionRunner {
     const [claim]=this.engine.claim(work,1,{execution:true});if(!claim)return {work,state:'waiting'};
     const task=plan.tasks.find(t=>t.id===claim.id);
     if(!task||claim.role!==task.role||claim.writer!==task.writer||claim.objective!==task.objective){this.block(work,task??claim,claim.token,'Persisted plan mismatch');return {work,state:'blocked'};}
-    let before,prompt;
-    try{const context=this.mailbox.prepare(work,task,claim.token,plan);prompt=taskPrompt(work,task,plan.instruction,context.results,context.messages);if(Buffer.byteLength(prompt,'utf8')>MAX_PROMPT_BYTES)throw Error('Prompt exceeds safe budget');this.tracker.sync();before=this.snapshotter(this.engine.root);}catch{this.block(work,task,claim.token,'Preflight failed after claim; no agent launched');return this.project({work,task:task.id,state:'blocked'});}
-    const cmd=commandFor(this.variant,task,prompt);
+    let before,cmd;
+    try {
+      const context=this.mailbox.prepare(work,task,claim.token,plan);
+      const runtime=prepareRuntimeContext(this.engine,this.config,this.variant,work,task,plan.instruction,context);
+      cmd=commandFor(this.variant,task,runtime.prompt,{model:runtime.model});
+      this.tracker.sync();
+      before=this.snapshotter(this.engine.root);
+    } catch {
+      this.block(work,task,claim.token,'Preflight failed after claim; no agent launched');
+      return this.project({work,task:task.id,state:'blocked'});
+    }
     if(cmd.args.some(arg=>Buffer.byteLength(arg,'utf8')>MAX_PROMPT_BYTES)){this.block(work,task,claim.token,'Adapter argument exceeds safe prompt budget');return this.project({work,task:task.id,state:'blocked'});}
     let outcome;try{outcome=await this.processRunner(executable,cmd.args,{cwd:this.engine.root,timeoutMs});}catch{outcome={kind:'uncertain'};}
     if(outcome?.kind==='uncertain'||!outcome){return {work,task:task.id,state:'recovery-required',reason:'Worker termination uncertain; confirm all worker processes stopped and inspect checkout before recovery.'};}

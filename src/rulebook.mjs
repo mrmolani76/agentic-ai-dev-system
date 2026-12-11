@@ -20,5 +20,8 @@ export function assertDevelopmentPolicy(config) {
       throw Error('maxConcurrentAgents must be an integer from 1 to 4');
     }
   }
+  for (const key of ['runtimeMemory','runtimeModelRouting']) {
+    if (config[key] !== undefined && typeof config[key] !== 'boolean') throw Error(`${key} must be boolean`);
+  }
   return true;
 }

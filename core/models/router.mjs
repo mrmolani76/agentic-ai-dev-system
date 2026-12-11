@@ -10,8 +10,10 @@ export class ModelRouter {
     this.registry = new ModelRegistry(engine);
   }
 
-  route({work = null, task = null, role = 'analyst', complexity = 'routine', client = null, override = null} = {}) {
-    const models = this.registry.list().filter(m => m.status === 'configured');
+  route({work = null, task = null, role = 'analyst', complexity = 'routine', client = null, override = null, strictClient = false} = {}) {
+    if (strictClient && !client) throw Error('Strict routing requires a client');
+    const models = this.registry.list().filter(m => m.status === 'configured' &&
+      (!client || (strictClient ? m.client === client : !m.client || m.client === client)));
     if (override) {
       const hit = models.find(m => m.id === override || m.model === override);
       if (!hit) throw Error('Override model not configured');
@@ -23,12 +25,12 @@ export class ModelRouter {
     if (!models.length) {
       return this.record(work, task, null, null, 'no-configured-models');
     }
-    let candidates = client ? models.filter(m => !m.client || m.client === client) : models;
-    if (!candidates.length) candidates = models;
+    let candidates = models;
     if (STRONG_ROLES.has(role) || complexity === 'complex') {
-      const strong = candidates.filter(m => m.capabilities.includes('reasoning') || m.capabilities.includes('tools'));
-      if (strong.length) candidates = strong;
+      const strong = candidates.filter(m => m.capabilities.includes('reasoning'));
+      if (strong.length || strictClient) candidates = strong;
     }
+    if (!candidates.length) return this.record(work, task, null, null, 'no-compatible-model');
     const selected = candidates[0];
     const fallback = candidates[1] ?? null;
     return this.record(work, task, selected, fallback, `role=${role};complexity=${complexity}`);

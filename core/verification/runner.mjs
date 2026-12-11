@@ -31,8 +31,10 @@ export class VerificationRunner {
       this.persist(id, def, work, snapshotDigest, started, ended, null, 'unavailable', 'Executable not found', true);
       return {id, checkId, outcome: 'unavailable', failureReason: 'Executable not found'};
     }
-    const cwd = def.cwd ? path.resolve(this.engine.root, def.cwd) : this.engine.root;
-    if (!cwd.startsWith(this.engine.root)) throw Error('cwd escapes project');
+    const root = fs.realpathSync(this.engine.root);
+    const cwd = fs.realpathSync(def.cwd ? path.resolve(root, def.cwd) : root);
+    const relative = path.relative(root,cwd);
+    if (relative==='..' || relative.startsWith('..'+path.sep) || path.isAbsolute(relative)) throw Error('cwd escapes project');
     const result = spawnSync(executable, def.argv.slice(1), {
       cwd,
       encoding: 'utf8',
