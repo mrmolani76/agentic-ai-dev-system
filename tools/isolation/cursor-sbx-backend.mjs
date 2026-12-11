@@ -8,11 +8,11 @@ import {fileURLToPath} from 'node:url';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const beneath=(root,p)=>p===root||p.startsWith(root+path.sep);
-const fields=['sbx','sbxSha256','audit','auditSha256','home','models','template','versionSha256','policySha256','settingsSha256','emptyListSha256','reviewedExclusiveHost','reviewedCredentialScope','allowSourceEgress'];
+const fields=['sbx','sbxSha256','audit','auditSha256','auditProfileSha256','home','models','template','versionSha256','policySha256','settingsSha256','emptyListSha256','reviewedExclusiveHost','reviewedCredentialScope','allowSourceEgress'];
 export function validateConfig(c){
   if(!c||typeof c!=='object'||Array.isArray(c)||Object.keys(c).length!==fields.length||fields.some(k=>!Object.hasOwn(c,k)))throw Error('Exact backend policy required');
   for(const k of ['sbx','audit','home'])if(typeof c[k]!=='string'||!path.isAbsolute(c[k]))throw Error('Absolute operator path required');
-  for(const k of ['sbxSha256','auditSha256','versionSha256','policySha256','settingsSha256','emptyListSha256'])if(!sha(c[k]))throw Error('Reviewed SHA-256 required');
+  for(const k of ['sbxSha256','auditSha256','auditProfileSha256','versionSha256','policySha256','settingsSha256','emptyListSha256'])if(!sha(c[k]))throw Error('Reviewed SHA-256 required');
   if(!['reviewedExclusiveHost','reviewedCredentialScope','allowSourceEgress'].every(k=>c[k]===true))throw Error('Explicit operator review required');
   if(typeof c.template!=='string'||!/^[-A-Za-z0-9_.:/]+@sha256:[a-f0-9]{64}$/.test(c.template))throw Error('Pinned sandbox template required');
   if(!Array.isArray(c.models)||!c.models.length||c.models.length>32||new Set(c.models).size!==c.models.length||c.models.some(m=>typeof m!=='string'||!m.trim()||m!==m.trim()||m.startsWith('-')||m.length>256||/[\x00-\x1f\x7f]/.test(m)))throw Error('Explicit model allowlist required');
@@ -54,9 +54,13 @@ export function lifecycle({config,workspace,args,name,run,audit}){
   let result=null,clean=false;
   try{
     baseline();const inspected=read(plan.inspect);
-    const guest=auditResult(audit({name,workspace,inspect:JSON.parse(inspected)}),name,workspace);
+    const effectivePolicy=()=>read(['policy','ls',name,'--json']);
+    const policy=effectivePolicy();
+    const guest=auditResult(audit({name,workspace,template:config.template,profileSha256:config.auditProfileSha256,inspect:JSON.parse(inspected),policy:JSON.parse(policy)}),name,workspace);
     plan=commandPlan(name,workspace,config.template,args,guest);
+    baseline();if(hash(effectivePolicy())!==hash(policy))throw Error('Effective sandbox policy changed before execution');
     result=run(plan.execute); // buffer stdout until cleanup confirmed
+    baseline();if(hash(effectivePolicy())!==hash(policy))throw Error('Effective sandbox policy changed during execution');
   }finally{
     // No global prune/reset, no host execution, no removal of another sandbox.
     if(run(plan.remove).code===0&&hash(list())===config.emptyListSha256)clean=true;
