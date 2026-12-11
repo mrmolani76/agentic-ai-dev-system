@@ -1,0 +1,13 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createWork,transition,recordResult,roles} from '../src/lifecycle.mjs';
+const verifying=()=>['planned','running','verifying'].reduce(transition,createWork('W1'));
+const report=(role,status='passed')=>({workId:'W1',taskId:role,role,status,summary:'Observed check',changedFiles:[],evidence:['local evidence'],findings:[],blockers:[],nextSteps:[]});
+test('14 roles and valid lifecycle',()=>{assert.equal(roles.length,14);let w=verifying();for(const role of w.requiredGates)w=recordResult(w,report(role));assert.equal(transition(w,'verified').state,'verified')});
+test('missing gates block verification',()=>assert.throws(()=>transition(verifying(),'verified'),/missing/));
+test('failed gate prevents verified',()=>{let w=verifying();for(const role of w.requiredGates)w=recordResult(w,report(role,role==='aid-tester'?'failed':'passed'));assert.throws(()=>transition(w,'verified'));assert.equal(transition(w,'repairing').repairs,1)});
+test('repair limit clears prior evidence',()=>{let w=verifying();for(let i=0;i<3;i++){w=recordResult(w,report('aid-tester','failed'));w=transition(w,'repairing');assert.deepEqual(w.results,{});w=transition(w,'verifying')}w=recordResult(w,report('aid-tester','failed'));assert.throws(()=>transition(w,'repairing'),/limit/);assert.equal(transition(w,'blocked').state,'blocked')});
+test('reject foreign work and duplicate gate',()=>{let w=verifying();assert.throws(()=>recordResult(w,{...report('aid-tester'),workId:'OTHER'}));w=recordResult(w,report('aid-tester'));assert.throws(()=>recordResult(w,report('aid-tester')),/Duplicate/)});
+test('passed status needs evidence',()=>assert.throws(()=>recordResult(verifying(),{...report('aid-tester'),evidence:[]})));
+test('terminal states cannot resume',()=>assert.throws(()=>transition(transition(createWork('W1'),'cancelled'),'planned')));
+test('performance gate can be required',()=>{let w=['planned','running','verifying'].reduce(transition,createWork('W1',{performanceRequired:true}));for(const role of w.requiredGates.filter(x=>x!=='aid-performance'))w=recordResult(w,report(role));assert.throws(()=>transition(w,'verified'));w=recordResult(w,report('aid-performance'));assert.equal(transition(w,'verified').state,'verified')});
