@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import {WorkflowEngine} from '../workflow/engine.mjs';
 import {executionCLI} from '../execution/cli.mjs';
+import {ExecutionRunner} from '../execution/runner.mjs';
+import {WorkTracker} from '../tracking/tracker.mjs';
+import {CommandFailureRepair} from '../repair/command-failure.mjs';
 import {CheckRegistry} from '../verification/registry.mjs';
 import {VerificationReport} from '../verification/report.mjs';
 import {profileProposal,registerProfileChecks} from '../profiles/integration.mjs';
@@ -38,6 +41,20 @@ export async function pipelineCLI(root,variant,config,args){
       return {...summary,result,queued};
     }finally{engine.close();}
   }
+  if(cmd==='repair-command'&&rest.length===4&&rest[3]==='--confirmed-isolated-and-failure-reviewed'){
+    const [work,scopeFile,run]=rest;
+    const paths=JSON.parse(fs.readFileSync(scopeFile,'utf8'));
+    const engine=new WorkflowEngine(root);
+    try{
+      const runner=new ExecutionRunner(engine,new WorkTracker(engine),{variant,config});
+      const result=await new CommandFailureRepair(runner,{reviewedRun:run}).run(work,paths,{confirmedIsolated:true});
+      const summary=status(engine,work);
+      if(['recovery-required','blocked','cancelled','waiting','limit-reached','verification-pending'].includes(result.state))summary.state=result.state;
+      let queued=[];
+      try{queued=queue(engine,config,work,summary.state);}catch{return {...summary,result,notificationWarning:'Work persisted; notification queue could not be updated'};}
+      return {...summary,result,queued};
+    }finally{engine.close();}
+  }
   if(cmd==='status'&&rest.length===1){const engine=new WorkflowEngine(root);try{return status(engine,rest[0]);}finally{engine.close();}}
-  throw Error('pipeline plan REQUEST.json | create PLAN.json | profile-review WORK REVIEW.json | run WORK --confirm-isolated [--parallel N] [--auto-repair-scope PATHS.json] | status WORK');
+  throw Error('pipeline plan REQUEST.json | create PLAN.json | profile-review WORK REVIEW.json | run WORK --confirm-isolated [--parallel N] [--auto-repair-scope PATHS.json] | repair-command WORK PATHS.json CHECK_RUN --confirmed-isolated-and-failure-reviewed | status WORK');
 }

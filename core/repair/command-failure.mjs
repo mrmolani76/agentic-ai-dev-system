@@ -32,7 +32,7 @@ export class CommandFailureRepair extends AutomaticRepair {
     const failed=checks.filter(c=>c.required).map(c=>({check:c,run:runs.find(r=>r.check_id===c.id)})).filter(({run})=>run?.outcome!=='passed'||run.exit_code!==0);
     if(failed.length!==1||runs.some(r=>!['passed','failed'].includes(r.outcome)))throw Error('Exactly one known required failure and no uncertain runs required');
     const {check,run}=failed[0];
-    if(run?.id!==this.reviewedRun||!['unit','integration'].includes(check.kind)||check.expectedArtifacts.length||run.outcome!=='failed'||!Number.isInteger(run.exit_code)||run.exit_code<1||run.exit_code>124||run.truncated||run.failure_reason!=='failed')throw Error('Check is not eligible for controlled repair');
+    if(run?.id!==this.reviewedRun||!['unit','integration'].includes(check.kind)||check.expectedArtifacts.length||run.outcome!=='failed'||!Number.isInteger(run.exit_code)||run.exit_code<1||run.exit_code>124||run.truncated||run.failure_reason!=='command-exit')throw Error('Check is not eligible for controlled repair');
     if(runs.some(r=>r.id!==run.id&&(r.outcome!=='passed'||r.exit_code!==0)))throw Error('Other checks must pass');
     const approved=new Set(plan.tasks.filter(t=>t.writer).flatMap(t=>t.allowedPaths));
     if(paths.some(p=>!approved.has(p)))throw Error('Repair scope cannot exceed original approved writer paths');

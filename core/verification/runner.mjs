@@ -8,6 +8,15 @@ import {snapshot,compareSnapshots} from '../execution/snapshot.mjs';
 import {acquireGuard,releaseGuard} from '../security/guard.mjs';
 import {digestJSON,gateWork,roleEvidence,evaluateGates} from './gates.mjs';
 
+// Distinguish a known command exit from a failed integrity audit. Legacy
+// generic failures cannot be used to authorize command-failure repair.
+export function classifyCheckResult(result,auditFailure=null){
+  if(!result||!['ok','exit'].includes(result.kind))return {outcome:'interrupted',failureReason:'interrupted'};
+  if(auditFailure!==null)return {outcome:'failed',failureReason:auditFailure};
+  if(result.kind==='ok')return {outcome:'passed',failureReason:null};
+  return {outcome:'failed',failureReason:Number.isInteger(result.code)&&result.code>=1&&result.code<=124?'command-exit':'unclassified-exit'};
+}
+
 export class VerificationRunner {
   constructor(engine,config={}){this.engine=engine;this.db=engine.db;this.config=config;this.registry=new CheckRegistry(engine);}
   async run(work,{dryRun=true,confirmedIsolated=false}={}){
@@ -29,18 +38,26 @@ export class VerificationRunner {
         const env={...launcherEnvironment(),AID_CHECK_CWD:cwd,AID_SANDBOX_MODE:'check'};
         let result;try{result=await runProcess(launcher,['--workspace',checkout.root,'--',...check.argv],{cwd:checkout.root,timeoutMs:check.timeout_ms,env});}catch{result={kind:'uncertain'};}
         uncertain=!result||!['ok','exit'].includes(result.kind);
-        let outcome=uncertain?'interrupted':result.kind==='ok'?'passed':'failed';
-        let hashes=[];
+        let auditFailure=null,hashes=[];
         if(!uncertain){
-          // Require checks to leave audited source unchanged; artifacts may be explicitly registered.
-          try{const after=snapshot(checkout.root);const changed=compareSnapshots(checkout.before,after,check.expectedArtifacts);if(changed.violations.length)outcome='failed';
-            for(const rel of check.expectedArtifacts){const p=path.resolve(checkout.root,rel);if(!p.startsWith(checkout.root+path.sep)||!after.get(rel)||after.get(rel).kind!=='file'||!changed.changed.includes(rel))throw Error('Artifact absent');hashes.push({path:rel,digest:after.get(rel).hash});}
-          }catch{outcome='failed';}
+          // Scope and artifact failures must never be treated as source bugs.
+          try{
+            const after=snapshot(checkout.root),changed=compareSnapshots(checkout.before,after,check.expectedArtifacts);
+            if(changed.violations.length)auditFailure='scope-violation';
+            for(const rel of check.expectedArtifacts){
+              const p=path.resolve(checkout.root,rel);
+              if(!p.startsWith(checkout.root+path.sep)||!after.get(rel)||after.get(rel).kind!=='file'||!changed.changed.includes(rel)){
+                auditFailure??='artifact-invalid';continue;
+              }
+              hashes.push({path:rel,digest:after.get(rel).hash});
+            }
+          }catch{auditFailure='snapshot-audit-failed';hashes=[];}
         }
+        const {outcome,failureReason}=classifyCheckResult(result,auditFailure);
         const code=result?.kind==='ok'?0:result?.kind==='exit'?result.code:null;
         // Do not store raw untrusted output/credentials. Hash it for local audit only.
         const summary=`${outcome}; stdout digest ${createHash('sha256').update(result?.stdout??'').digest('hex')}`;
-        e.tx(()=>{this.db.prepare('INSERT INTO check_runs VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(runId,check.id,work,digest,null,started,new Date().toISOString(),code,outcome,summary,JSON.stringify(hashes),0,outcome==='passed'?null:outcome);this.db.prepare('INSERT INTO verification_session_runs VALUES(?,?)').run(session,runId);e.event(work,null,'independent-check',{check:check.id,run:runId,outcome,digest});});
+        e.tx(()=>{this.db.prepare('INSERT INTO check_runs VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run(runId,check.id,work,digest,null,started,new Date().toISOString(),code,outcome,summary,JSON.stringify(hashes),0,failureReason);this.db.prepare('INSERT INTO verification_session_runs VALUES(?,?)').run(session,runId);e.event(work,null,'independent-check',{check:check.id,run:runId,outcome,failureReason,digest});});
         if(uncertain)return {work,state:'recovery-required',guard:id,session,reason:'Check termination uncertain; retain workspace'};
         if(snapshotDigest(sourceSnapshot(e.root))!==digest)throw Error('Original source changed during checks');
         // Retain audit copies until explicitly reviewed; never remove project content.
