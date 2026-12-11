@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import {install,roles,status,projectConfig} from '../src/install.mjs';
 import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {assertDevelopmentPolicy} from '../src/rulebook.mjs';
 const [command,...args]=process.argv.slice(2), root=process.cwd();
 try{
@@ -12,6 +13,11 @@ try{
  case 'variants': console.log('opencode\nclaude\ncursor');break;
  case 'list': console.log(roles().map(x=>x.replace(/\.md$/,'')).join('\n'));break;
  case 'status': console.log(JSON.stringify(status(root),null,2));break;
+ case 'work': {
+  assertDevelopmentPolicy(projectConfig(root));
+  const run=spawnSync(process.execPath,[fileURLToPath(new URL('../core/workflow/cli.mjs',import.meta.url)),...args],{stdio:'inherit',shell:false,cwd:root});
+  if(run.error)throw run.error;process.exitCode=run.status??1;break;
+ }
  case 'start': {
   const s=status(root),config=projectConfig(root);if(s.modified.length)throw Error('Managed files modified; review before starting');
   assertDevelopmentPolicy(config);
@@ -21,6 +27,6 @@ try{
   const run=spawnSync('opencode',['run','--agent','aid-supervisor', 'Development-only task. Do not ship or deploy. '+args.join(' ')],{stdio:'inherit',shell:false,cwd:root});
   if(run.error)throw run.error;process.exitCode=run.status??1;break;
  }
- default: console.log('ai-agents init [--variant opencode|claude|cursor] | update | variants | list | status | start "task"');if(command)process.exitCode=1;
+ default: console.log('ai-agents init [--variant opencode|claude|cursor] | update | variants | list | status | work COMMAND | start "task"');if(command)process.exitCode=1;
  }
 }catch(e){console.error(e.message);process.exitCode=1}
