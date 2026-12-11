@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import {install,roles,status,projectConfig} from '../src/install.mjs';
 import {spawnSync} from 'node:child_process';
+import {assertDevelopmentPolicy} from '../src/rulebook.mjs';
 const [command,...args]=process.argv.slice(2), root=process.cwd();
 try{
  switch(command){
@@ -13,7 +14,8 @@ try{
  case 'status': console.log(JSON.stringify(status(root),null,2));break;
  case 'start': {
   const s=status(root),config=projectConfig(root);if(s.modified.length)throw Error('Managed files modified; review before starting');
-  if(config.mode!=='development'||config.production!==false||config.githubShipping!==false)throw Error('Only development mode is supported');
+  assertDevelopmentPolicy(config);
+  if(!s.rulebookInstalled)throw Error('Central rulebook not installed; run update');
   if(s.variant!=='opencode')throw Error('Launch your native Claude Code or Cursor client and request aid-supervisor; native execution adapter not implemented');
   if(!args.length)throw Error('Usage: ai-agents start "Describe task"');
   const run=spawnSync('opencode',['run','--agent','aid-supervisor', 'Development-only task. Do not ship or deploy. '+args.join(' ')],{stdio:'inherit',shell:false,cwd:root});

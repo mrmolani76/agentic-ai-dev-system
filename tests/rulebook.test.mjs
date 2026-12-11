@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {rulebookTargets,assertDevelopmentPolicy} from '../src/rulebook.mjs';
+const defaults={mode:'development',production:false,githubShipping:false,maxConcurrentWriters:1,maxRetries:3};
+test('common canonical rules in all clients',()=>{for(const v of ['opencode','claude','cursor'])assert.equal(rulebookTargets(v)[0].path,'AGENTS.md');assert.equal(rulebookTargets('claude')[1].path,'.claude/rules/aid-core.md');assert.match(rulebookTargets('cursor')[1].render('rules'),/alwaysApply: true\n---\n\nrules/)});
+test('unknown client refused',()=>assert.throws(()=>rulebookTargets('other'),/Unknown variant/));
+test('development config accepts bounded retries',()=>{for(let n=0;n<=3;n++)assert.equal(assertDevelopmentPolicy({...defaults,maxRetries:n}),true)});
+test('production, shipping and invalid mode fail closed',()=>{for(const change of [{production:true},{githubShipping:true},{mode:'production'},{production:undefined}])assert.throws(()=>assertDevelopmentPolicy({...defaults,...change}),/development/);assert.throws(()=>assertDevelopmentPolicy(null))});
+test('parallel writers prohibited',()=>{for(const n of [0,2,undefined])assert.throws(()=>assertDevelopmentPolicy({...defaults,maxConcurrentWriters:n}),/one writer/)});
+test('invalid retry policy refused',()=>{for(const n of [-1,4,1.5,'3',undefined])assert.throws(()=>assertDevelopmentPolicy({...defaults,maxRetries:n}),/Retry limit/)});

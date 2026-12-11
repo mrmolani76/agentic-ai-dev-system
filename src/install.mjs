@@ -1,4 +1,5 @@
 import {adapter} from '../variants/index.mjs';
+import {rulebookTargets} from './rulebook.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -30,6 +31,7 @@ export function install(dir, update=false, variant){
   if(fs.existsSync(dest)&&hash(fs.readFileSync(dest))!==old?.files?.[rel])throw Error('Existing or locally modified agent/skill preserved: '+rel);
   files[rel]=hash(data);pending.push([dest,data]);
  };
+ for(const rule of rulebookTargets(selected))stage(rule.path,path.join(base,'AGENTS.md'),rule.render);
  let installedSkills=0;
  for(const name of roles()){
   stage(target.root+'/agents/'+name,agentSource(name),source=>target.render(name,source));
@@ -49,5 +51,5 @@ export function install(dir, update=false, variant){
  fs.writeFileSync(manifestPath,JSON.stringify({version,variant:selected,files},null,2)+'\n');
  return {version,variant:selected,installed:roles().length,installedSkills,retained};
 }
-export function status(dir){const root=fs.realpathSync(dir),m=readState(root);const selected=m.variant??'opencode',target=adapter(selected);return {version:m.version,variant:selected,managedAgents:Object.keys(m.files).filter(p=>p.startsWith(target.root+'/agents/')).length,managedSkills:Object.keys(m.files).filter(p=>p.startsWith(target.root+'/skills/')).length,modified:Object.entries(m.files).filter(([rel,digest])=>{const p=safe(root,rel);return !fs.existsSync(p)||hash(fs.readFileSync(p))!==digest}).map(([rel])=>rel)}}
+export function status(dir){const root=fs.realpathSync(dir),m=readState(root);const selected=m.variant??'opencode',target=adapter(selected);return {version:m.version,variant:selected,rulebookInstalled:rulebookTargets(selected).every(r=>Object.hasOwn(m.files,r.path)),managedAgents:Object.keys(m.files).filter(p=>p.startsWith(target.root+'/agents/')).length,managedSkills:Object.keys(m.files).filter(p=>p.startsWith(target.root+'/skills/')).length,modified:Object.entries(m.files).filter(([rel,digest])=>{const p=safe(root,rel);return !fs.existsSync(p)||hash(fs.readFileSync(p))!==digest}).map(([rel])=>rel)}}
 export function projectConfig(dir){return JSON.parse(fs.readFileSync(safe(fs.realpathSync(dir),'.ai-agents/project.json'),'utf8'))}
