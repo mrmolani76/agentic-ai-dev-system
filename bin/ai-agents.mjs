@@ -18,15 +18,20 @@ try{
   const run=spawnSync(process.execPath,[fileURLToPath(new URL('../core/workflow/cli.mjs',import.meta.url)),...args],{stdio:'inherit',shell:false,cwd:root});
   if(run.error)throw run.error;process.exitCode=run.status??1;break;
  }
- case 'start': {
+ case 'execution': case 'start': {
   const s=status(root),config=projectConfig(root);if(s.modified.length)throw Error('Managed files modified; review before starting');
   assertDevelopmentPolicy(config);
   if(!s.rulebookInstalled)throw Error('Central rulebook not installed; run update');
-  if(s.variant!=='opencode')throw Error('Launch your native Claude Code or Cursor client and request aid-supervisor; native execution adapter not implemented');
-  if(!args.length)throw Error('Usage: ai-agents start "Describe task"');
-  const run=spawnSync('opencode',['run','--agent','aid-supervisor', 'Development-only task. Do not ship or deploy. '+args.join(' ')],{stdio:'inherit',shell:false,cwd:root});
-  if(run.error)throw run.error;process.exitCode=run.status??1;break;
+  if(command==='start'){
+   if(!args.length)throw Error('Usage: ai-agents start "Describe task"');
+   const {propose}=await import('../core/execution/plan.mjs');
+   console.log(JSON.stringify(propose({instruction:args.join(' ')}),null,2));break;
+  }
+  const {executionCLI}=await import('../core/execution/cli.mjs');
+  const result=await executionCLI(root,s.variant,config,args);console.log(JSON.stringify(result,null,2));
+  if(['blocked','recovery-required','waiting','limit-reached'].includes(result.state)||result.projectionError)process.exitCode=1;
+  break;
  }
- default: console.log('ai-agents init [--variant opencode|claude|cursor] | update | variants | list | status | work COMMAND | start "task"');if(command)process.exitCode=1;
+ default: console.log('ai-agents init [--variant opencode|claude|cursor] | update | variants | list | status | work COMMAND | execution COMMAND | start "task"');if(command)process.exitCode=1;
  }
 }catch(e){console.error(e.message);process.exitCode=1}
