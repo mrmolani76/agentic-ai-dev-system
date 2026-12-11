@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+const cli=fileURLToPath(new URL('../bin/ai-agents.mjs',import.meta.url));
+// No native client, Docker daemon, network transport or real project is used.
+for(const variant of ['opencode','claude','cursor'])test(`${variant}: offline CLI lifecycle and fail-closed execution`,t=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'aid-cli-offline-'));
+  t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+  const root=path.join(temp,'project'),home=path.join(temp,'home');fs.mkdirSync(root);fs.mkdirSync(home);
+  const env={PATH:process.env.PATH??'',HOME:home,LANG:'C.UTF-8'};
+  const run=(...args)=>spawnSync(process.execPath,[cli,...args],{cwd:root,env,encoding:'utf8',timeout:15000});
+  const json=(...args)=>{const r=run(...args);assert.ifError(r.error);assert.equal(r.status,0,`${args.join(' ')}: ${r.stderr}`);return JSON.parse(r.stdout);};
+  const write=(name,value)=>{const file=path.join(temp,name);fs.writeFileSync(file,JSON.stringify(value));return file;};
+  assert.equal(json('init','--variant',variant).installed,14);
+  assert.equal(json('status').variant,variant);
+  const plan=json('start','Analyze the project');
+  const {work}=json('pipeline','create',write('plan.json',plan));
+  assert.match(work,/^WORK-/);
+  assert.equal(json('pipeline','status',work).state,'pending');
+  json('verify','register',write('check.json',{work,id:'offline-check',kind:'unit',argv:['node','--test']}));
+  const dry=json('verify','run',work,'--confirm-isolated','--dry-run');
+  assert.equal(dry.checks[0].outcome,'skipped');
+  assert.deepEqual(json('memory','list').entries,[]);
+  assert.deepEqual(json('approval','status',work).requests,[]);
+  assert.deepEqual(json('notify','status',work).outbox,[]);
+  json('models','list');json('profiles','list');
+  const blocked=run('pipeline','run',work,'--confirm-isolated');
+  assert.notEqual(blocked.status,0);assert.match(blocked.stderr,/isolation launcher/i);
+  assert.equal(json('pipeline','status',work).state,'pending');
+  assert.equal(json('work','cancel',work,'--confirmed-stopped-and-reviewed','offline smoke complete').result.state,'cancelled');
+  assert.equal(json('status').modified.length,0);
+});

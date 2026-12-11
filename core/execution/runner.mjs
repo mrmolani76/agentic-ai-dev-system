@@ -15,7 +15,6 @@ export class ExecutionRunner {
     if(!['opencode','claude','cursor'].includes(variant))throw Error('Invalid client variant');
     if(config?.mode!=='development'||config.production!==false||config.githubShipping!==false||!Number.isInteger(config.maxConcurrentWriters)||config.maxConcurrentWriters<1||config.maxConcurrentWriters>2||(config.maxConcurrentWriters>1&&config.isolationVerified!==true)||!Number.isInteger(config.maxRetries)||config.maxRetries<0||config.maxRetries>3)throw Error('Invalid development policy');
     this.engine=engine;this.tracker=tracker;this.db=engine.db;this.variant=variant;this.config=config;this.processRunner=processRunner;this.resolveExecutable=resolveExecutable;this.snapshotter=snapshotter;
-    this.db.exec(`CREATE TABLE IF NOT EXISTS execution_plans(work TEXT PRIMARY KEY REFERENCES works(id), spec TEXT NOT NULL, variant TEXT NOT NULL); CREATE TABLE IF NOT EXISTS execution_results(work TEXT NOT NULL, task TEXT NOT NULL, attempt INTEGER NOT NULL, result TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY(work,task,attempt), FOREIGN KEY(work,task) REFERENCES tasks(work,id));`);
     this.mailbox=new Mailbox(engine);
   }
   create(input,onCreate){const plan=checkPlanRoles(this.config,validatePlan(input));const work=this.engine.create(plan.instruction,plan.tasks,id=>{this.db.prepare('INSERT INTO execution_plans VALUES(?,?,?)').run(id,JSON.stringify(plan),this.variant);onCreate?.(id);});return {work};}

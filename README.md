@@ -4,7 +4,7 @@ Development-only reusable agent framework for OpenCode, Claude Code, and Cursor.
 
 ## Install
 
-Installer works on Node.js 20+. Workflow/SQLite commands need **Node.js 22.13+**. From this source repository:
+Use **Node.js 22.13+** for the supported framework and workflow runtime. From this source repository:
 
 ```sh
 npm link
@@ -34,7 +34,7 @@ Pull an approved release in this central clone, then `ai-agents update` from the
 
 ## Extend
 
-Add custom agents under the target project's native agents directory. The updater does not manage non-`aid-*` files. Extend the supervisor allowlist explicitly for custom roles.
+The updater preserves unmanaged native agents. Use the reviewed read-only custom specialization manifests and explicit delegation policy described in [Phase 15](docs/phase-15-native-agents.md); arbitrary native agents are not automatically registered with the scheduler.
 
 ## Current limits
 
@@ -52,4 +52,8 @@ Requires Node 22.13+ for SQLite-backed suites.
 
 See [remaining development pass](docs/remaining-development-pass.md) for the integrated pipeline, approved delivery, optional local MTA, profile review, offline launcher, installer recovery and signed-tag creation and separately approved remote publication commands. Node.js 22.13+ is required. All live paths remain unvalidated; do not treat this preview as release-ready.
 
-See [custom role and recovery preview](docs/custom-role-recovery-preview.md) for the read-only custom specialization manifests, scheduler delegation policy, terminal cancellation and transactional additive schema bootstrap. These changes are unvalidated.
+See [custom role and recovery preview](docs/custom-role-recovery-preview.md) for the read-only custom specialization manifests, scheduler delegation policy, terminal cancellation and transactional additive schema bootstrap. Native runtime behavior remains unvalidated.
+
+### Offline stabilization
+
+The offline regression suite passed 139/139 tests on Node.js 22.16.0, including local CLI smoke tests for all three installation variants. See [offline stabilization](docs/offline-stabilization.md), [known limitations](docs/known-limitations.md) and [release readiness](docs/release-readiness.md). Live integration is deferred, not passed. No production, live provider, email or release operation is authorized by this result.

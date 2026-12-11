@@ -4,7 +4,11 @@ export function ensurePhaseSchema(db) {
   const history=db.prepare('SELECT version,name FROM schema_migrations ORDER BY version').all();
   const known=['additive-baseline','phase-16-recovery'];
   if(history.some((row,i)=>row.version!==i+1||row.name!==known[i]||i>=known.length))throw Error('Unknown or inconsistent schema migration history; use a compatible framework');
+  // Execution tables also belong to the base workflow schema. Recovery and
+  // cancellation can run before a native ExecutionRunner is constructed.
   db.exec(`
+CREATE TABLE IF NOT EXISTS execution_plans(work TEXT PRIMARY KEY REFERENCES works(id), spec TEXT NOT NULL, variant TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS execution_results(work TEXT NOT NULL, task TEXT NOT NULL, attempt INTEGER NOT NULL, result TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY(work,task,attempt), FOREIGN KEY(work,task) REFERENCES tasks(work,id));
 CREATE TABLE IF NOT EXISTS work_cancellations(
   work TEXT PRIMARY KEY REFERENCES works(id), reason TEXT NOT NULL, at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS task_leases(
