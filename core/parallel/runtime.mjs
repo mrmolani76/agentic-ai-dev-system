@@ -2,6 +2,7 @@ import {ParallelScheduler} from './scheduler.mjs';
 import {Integrator} from './integrator.mjs';
 import {sourceSnapshot,snapshotDigest,sameSnapshot,isolationLauncher,prepareWorkspace,launcherEnvironment} from './runtime-workspace.mjs';
 import {applyBatch} from './apply.mjs';
+import {settleBatchBoundary} from './stop-boundary.mjs';
 import {snapshot,compareSnapshots} from '../execution/snapshot.mjs';
 import {commandFor} from '../execution/adapters.mjs';
 import {parseResult} from '../execution/result.mjs';
@@ -23,6 +24,7 @@ export class ParallelRuntime {
     if(!Number.isSafeInteger(timeoutMs)||timeoutMs<10||timeoutMs>900000)throw Error('Invalid timeout');
     const r=this.runner,e=this.engine,plan=r.plan(work),state=e.status(work);
     if(state.tasks.length!==plan.tasks.length||state.tasks.some(t=>{const p=plan.tasks.find(x=>x.id===t.id);return !p||p.role!==t.role||p.objective!==t.objective||p.writer!==Boolean(t.writer)||!same(p.deps,JSON.parse(t.deps));}))throw Error('Persisted task definitions do not match reviewed plan');
+    if(state.state==='cancelled'&&state.draining)return {work,state:'recovery-required',reason:'Cancelled work still has active or uncertain claims; inspect the owning controller'};
     if(['verified','blocked','cancelled'].includes(state.state))return {work,state:state.state};
     if(e.db.prepare("SELECT 1 FROM tasks WHERE state='running' LIMIT 1").get())return {work,state:'recovery-required',reason:'A project claim is still running'};
     if(e.db.prepare("SELECT 1 FROM parallel_batches WHERE state IN ('preparing','running','integrating','recovery-required') LIMIT 1").get())return {work,state:'recovery-required',reason:'An interrupted batch requires reconciliation'};
@@ -66,16 +68,16 @@ export class ParallelRuntime {
         }catch{invalid=true;}
       }
       if(!sameSnapshot(sourceSnapshot(e.root),base))throw Error('Controller source changed during workers');
+      if(settleBatchBoundary(e,work,batch.batchId,workers))return r.project({work,state:'cancelled',batchId:batch.batchId,integratedPaths:[]});
       if(invalid){
-        this.batchState(batch.batchId,'blocked');
         for(const w of workers){
           this.scheduler.workspaces.seal(work,w.task.id,w.claim.attempt,'quarantined',{reason:'batch result failed or out of scope',dir:w.reservation.dir});
           this.scheduler.locks.release(work,w.task.id,w.claim.attempt);
           r.block(work,w.task,w.claim.token,'Parallel batch blocked; no patch integrated');
         }
+        this.batchState(batch.batchId,'blocked');
         return r.project({work,state:'blocked',batchId:batch.batchId});
       }
-      this.batchState(batch.batchId,'integrating');
       const integration=applyBatch(e,work,batch.batchId,base,workers,this.journal);
       // Publish dependency results only after the entire batch has integrated.
       for(const w of workers){
