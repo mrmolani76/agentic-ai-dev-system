@@ -1,5 +1,5 @@
 export const OPERATIONS = new Set([
-  'local-commit', 'push', 'delivery-prepare', 'delivery-execute', 'destructive-cleanup', 'release-tag', 'release-publish',
+  'local-commit', 'push', 'delivery-prepare', 'delivery-execute', 'destructive-cleanup', 'release-tag', 'release-publish', 'release-object', 'package-publish',
 ]);
 
 export function assertOperation(operation) {
@@ -7,7 +7,7 @@ export function assertOperation(operation) {
   return operation;
 }
 
-/** Default deny. githubShipping must be true for push/delivery-execute/release-publish at consume time. */
+/** Default deny. githubShipping must be true for all remote delivery/publication operations. */
 export function isDeliveryOperation(operation) {
-  return operation === 'push' || operation === 'delivery-execute' || operation === 'release-publish';
+  return operation === 'push' || operation === 'delivery-execute' || operation === 'release-publish' || operation === 'release-object' || operation === 'package-publish';
 }

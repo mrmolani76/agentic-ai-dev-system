@@ -4,7 +4,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {assertDevelopmentPolicy} from '../src/rulebook.mjs';
 const [command,...args]=process.argv.slice(2), root=process.cwd();
-const usage='ai-agents init [--variant opencode|claude|cursor] | update | variants | list | status | work COMMAND | execution COMMAND | start "task" | memory COMMAND | repair COMMAND | verify COMMAND | approval COMMAND | delivery COMMAND | notify COMMAND | models COMMAND | profiles COMMAND | pipeline COMMAND | release plan WORK';
+const usage='ai-agents init [--variant opencode|claude|cursor] | update | variants | list | status | work COMMAND | execution COMMAND | start "task" | memory COMMAND | repair COMMAND | verify COMMAND | approval COMMAND | delivery COMMAND | notify COMMAND | models COMMAND | profiles COMMAND | pipeline COMMAND | release plan WORK | release publication COMMAND';
 try{
  switch(command){
  case 'init': case 'update': {
@@ -47,6 +47,7 @@ try{
  }
  case 'release': {
   const config=projectConfig(root);assertDevelopmentPolicy({...config,githubShipping:false});
+  if(args[0]==='publication'){const {publicationCLI}=await import('../core/release/publication.mjs');const result=await publicationCLI(root,config,args.slice(1));console.log(JSON.stringify(result,null,2));if(result.status==='uncertain')process.exitCode=1;break;}
   const {releaseCLI}=await import('../core/release/cli.mjs');console.log(JSON.stringify(releaseCLI(root,config,args),null,2));break;
  }
  case 'memory': {
