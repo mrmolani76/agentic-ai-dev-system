@@ -34,9 +34,10 @@ try{
   if(!s.rulebookInstalled)throw Error('Central rulebook not installed; run update');
   if(command==='start'){
    if(!args.length)throw Error('Usage: ai-agents start "Describe task"');
-   const {propose}=await import('../core/execution/plan.mjs');
+   const {startProposal}=await import('../core/execution/start-proposal.mjs');
    const {profileProposal}=await import('../core/profiles/integration.mjs');
-   console.log(JSON.stringify({...propose({instruction:args.join(' ')},config),technology:profileProposal(root)},null,2));break;
+   const proposal=startProposal(root,args.join(' '),config);
+   console.log(JSON.stringify({...proposal,technology:{...profileProposal(root),...proposal.technology}},null,2));break;
   }
   const {executionCLI}=await import('../core/execution/cli.mjs');
   const result=await executionCLI(root,s.variant,config,args);console.log(JSON.stringify(result,null,2));
