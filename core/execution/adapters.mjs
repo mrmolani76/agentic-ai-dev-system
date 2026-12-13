@@ -16,6 +16,7 @@ export function commandFor(variant, task, prompt, {model=null}={}) {
   if(variant==='opencode')return {command:'opencode',args:['run',...modelArgs,'--agent','aid-supervisor',`The external scheduler has already planned and claimed one task. Delegate exactly this task to ${id} using the existing permitted subagent tool. Do not perform another plan or invoke any other role. Forward the delegated agent's JSON result verbatim, without rewriting identity or evidence. The instructions below are for the delegated specialist, not for the supervisor.\n${prompt}`]};
   if(variant==='claude')return {command:'claude',args:['-p',...modelArgs,'--agent',id,'--output-format','text','--permission-mode','default',prompt]};
   if(variant==='cursor')return {command:'agent',args:['--print',...modelArgs,'--output-format','text',...(!task.writer?['--mode','ask']:[]),`Use installed role .cursor/agents/${id}.md as your task contract. Do not delegate.\n${prompt}`]};
+  if(variant==='codex')return {command:'codex',args:['exec','--ephemeral','--sandbox',task.writer?'workspace-write':'read-only',...modelArgs,`Read .codex/agents/${id}.toml and follow its developer_instructions as the task contract. Do not delegate or change the parent session's permissions.\n${prompt}`]};
   throw Error('Unknown variant');
 }
 export function findExecutable(name,env=process.env) {

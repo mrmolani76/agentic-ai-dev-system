@@ -2,7 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 const hash=b=>createHash('sha256').update(b).digest('hex');
-const allowed=p=>p==='AGENTS.md'||p==='.ai-agents/manifest.json'||p==='.ai-agents/project.json'||/^\.(?:claude|cursor|opencode)\/(?:agents\/aid-(?:[a-z-]+|custom-[a-z][a-z0-9-]{0,39})\.md|skills\/aid-[a-z-]+\/SKILL\.md|rules\/aid-core\.(?:md|mdc))$/.test(p);
+const allowed=p=>p==='AGENTS.md'||p==='.ai-agents/manifest.json'||p==='.ai-agents/project.json'||
+  /^\.(?:claude|cursor|opencode)\/(?:agents\/aid-(?:[a-z-]+|custom-[a-z][a-z0-9-]{0,39})\.md|skills\/aid-[a-z-]+\/SKILL\.md|rules\/aid-core\.(?:md|mdc))$/.test(p)||
+  /^\.codex\/agents\/aid-(?:[a-z-]+|custom-[a-z][a-z0-9-]{0,39})\.toml$/.test(p)||
+  /^\.agents\/skills\/aid-[a-z-]+\/SKILL\.md$/.test(p);
 function file(root,rel){
   if(!allowed(rel)&&rel!=='.ai-agents/install-transaction.json')throw Error('Invalid installer transaction path');
   let p=root;for(const part of rel.split('/')){p=path.join(p,part);try{if(fs.lstatSync(p).isSymbolicLink())throw Error('Symlink refused');}catch(e){if(e.code!=='ENOENT')throw e;}}return p;

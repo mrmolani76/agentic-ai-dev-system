@@ -12,7 +12,7 @@ const textSafe=s=>String(s).replace(/\b(?:gh[pousr]_[A-Za-z0-9_]{16,}|github_pat
 function scrub(r){return Object.fromEntries(Object.entries(r).map(([k,v])=>[k,['workId','taskId','role','status','changedFiles'].includes(k)?v:Array.isArray(v)?v.map(textSafe):textSafe(v)]));}
 export class ExecutionRunner {
   constructor(engine,tracker,{variant,config,processRunner=runProcess,resolveExecutable=findExecutable,snapshotter=snapshot}={}){
-    if(!['opencode','claude','cursor'].includes(variant))throw Error('Invalid client variant');
+    if(!['opencode','claude','cursor','codex'].includes(variant))throw Error('Invalid client variant');
     if(config?.mode!=='development'||config.production!==false||config.githubShipping!==false||!Number.isInteger(config.maxConcurrentWriters)||config.maxConcurrentWriters<1||config.maxConcurrentWriters>2||(config.maxConcurrentWriters>1&&config.isolationVerified!==true)||!Number.isInteger(config.maxRetries)||config.maxRetries<0||config.maxRetries>3)throw Error('Invalid development policy');
     this.engine=engine;this.tracker=tracker;this.db=engine.db;this.variant=variant;this.config=config;this.processRunner=processRunner;this.resolveExecutable=resolveExecutable;this.snapshotter=snapshotter;
     this.mailbox=new Mailbox(engine);

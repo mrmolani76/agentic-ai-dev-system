@@ -4,11 +4,12 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {assertDevelopmentPolicy} from '../src/rulebook.mjs';
 const [command,...args]=process.argv.slice(2), root=process.cwd();
-const usage='ai-agents init [--variant opencode|claude|cursor] | update | variants | list | status | work COMMAND | execution COMMAND | start "task" | memory COMMAND | repair COMMAND | verify COMMAND | approval COMMAND | delivery COMMAND | notify COMMAND | models COMMAND | profiles COMMAND | pipeline COMMAND | onboard plan [--variant NAME] [--module PATH ...] | release plan WORK | release publication COMMAND';
+const usage='ai-agents init [--variant opencode|claude|cursor|codex] | update | variants | list | status | work COMMAND | execution COMMAND | start "task" | memory COMMAND | repair COMMAND | verify COMMAND | approval COMMAND | delivery COMMAND | notify COMMAND | models COMMAND | profiles COMMAND | pipeline COMMAND | onboard plan [--variant NAME] [--module PATH ...] [--package-manager NAME] | release plan WORK | release publication COMMAND';
 try{
  switch(command){
+ case '--help': case '-h': case 'help': console.log(usage);break;
  case 'init': case 'update': {
-  if(args.length && (args.length!==2 || args[0]!=='--variant'))throw Error('Use --variant opencode|claude|cursor');
+  if(args.length && (args.length!==2 || args[0]!=='--variant'))throw Error('Use --variant opencode|claude|cursor|codex');
   console.log(JSON.stringify(install(root,command==='update',args[1]),null,2));break;
  }
  case 'install-recover': {
@@ -19,7 +20,7 @@ try{
   const {onboardingCLI}=await import('../core/onboarding/plan.mjs');
   const plan=onboardingCLI(root,args);console.log(JSON.stringify(plan,null,2));if(plan.state==='blocked')process.exitCode=1;break;
  }
- case 'variants': console.log('opencode\nclaude\ncursor');break;
+ case 'variants': console.log('opencode\nclaude\ncursor\ncodex');break;
  case 'list': console.log(roles().map(x=>x.replace(/\.md$/,'')).join('\n'));break;
  case 'status': console.log(JSON.stringify(status(root),null,2));break;
  case 'work': {

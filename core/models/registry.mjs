@@ -8,7 +8,7 @@ export class ModelRegistry {
 
   upsert({provider, model, client = null, contextLimit = 128000, capabilities = [], privacyClass = 'standard', costMeta = {}, status = 'configured'}) {
     if (typeof provider !== 'string' || !provider.trim() || typeof model !== 'string' || !model.trim()) throw Error('provider and model required');
-    if (client !== null && !['opencode','claude','cursor'].includes(client)) throw Error('Unsupported model client');
+    if (client !== null && !['opencode','claude','cursor','codex'].includes(client)) throw Error('Unsupported model client');
     const existing = this.db.prepare("SELECT id FROM model_profiles WHERE provider=? AND model=? AND IFNULL(client,'')=IFNULL(?, '')").get(provider, model, client);
     if (existing) {
       this.db.prepare(

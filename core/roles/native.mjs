@@ -20,10 +20,11 @@ export function customSource(source,m){
 }
 export function supervisorSource(source,policy){
   // Replace the canonical explicit subagent allow entries, keeping the preceding deny-all.
-  const re=/^  - action: "subagent"\r?\n    resource: "aid-[a-z-]+"\r?\n    effect: "allow"\r?\n/gm;
-  const matches=[...source.matchAll(re)];
-  if(matches.length!==13||!source.includes('resource: "*"\n    effect: "deny"'))throw Error('Unexpected supervisor permission contract; review source');
+  const normalized=source.replace(/\r\n/g,'\n');
+  const re=/^  - action: "subagent"\n    resource: "aid-[a-z-]+"\n    effect: "allow"\n/gm;
+  const matches=[...normalized.matchAll(re)];
+  if(matches.length!==13||!normalized.includes('resource: "*"\n    effect: "deny"'))throw Error('Unexpected supervisor permission contract; review source');
   let first=true;
-  const result=source.replace(re,()=>{if(!first)return '';first=false;return policy.names.map(name=>`  - action: "subagent"\n    resource: "${name}"\n    effect: "allow"\n`).join('');});
+  const result=normalized.replace(re,()=>{if(!first)return '';first=false;return policy.names.map(name=>`  - action: "subagent"\n    resource: "${name}"\n    effect: "allow"\n`).join('');});
   return result+'\n## Operator delegation policy\n\nOnly delegate to these installed roles: '+JSON.stringify(policy.names)+'. Do not delegate to other agents. A scheduled task authorizes only the selected role, not the entire list.\n';
 }
