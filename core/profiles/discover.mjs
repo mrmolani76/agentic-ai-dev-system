@@ -58,3 +58,14 @@ export function discoverModules(dir) {
   }
   return {modules,warnings:[...warnings],complete:warnings.size===0};
 }
+
+// Explicit module selections remain authoritative. Discovery is a read-only
+// default, not an authorization to execute any candidate check.
+export function selectOnboardingModules(root, modules) {
+  if (!Array.isArray(modules) || modules.length > 16 || new Set(modules).size !== modules.length || modules.includes('.')) {
+    throw Error('Select up to 16 distinct non-root modules');
+  }
+  if (modules.length) return {paths:['.',...modules],warnings:[],mode:'explicit'};
+  const discovery = discoverModules(root);
+  return {paths:['.',...discovery.modules.filter(m=>m.path!=='.').map(m=>m.path)],warnings:discovery.warnings,mode:'automatic'};
+}

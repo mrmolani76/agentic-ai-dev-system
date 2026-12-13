@@ -5,6 +5,7 @@ import {install,readState,version} from '../../src/install.mjs';
 import {variants} from '../../variants/index.mjs';
 import {validPath} from '../execution/plan.mjs';
 import {resolveForProject} from '../profiles/resolve.mjs';
+import {selectOnboardingModules} from '../profiles/discover.mjs';
 
 const markers=['package.json','composer.json','artisan','nest-cli.json','next.config.js','next.config.mjs','next.config.ts','nuxt.config.js','nuxt.config.ts','pyproject.toml','requirements.txt','setup.py','pubspec.yaml','package-lock.json','npm-shrinkwrap.json','pnpm-lock.yaml','yarn.lock','bun.lock','bun.lockb','composer.lock'];
 const ruleMarkers=['AGENTS.md','CLAUDE.md','.claude','.cursor','.opencode','.codex','.agents','.github'];
@@ -18,6 +19,7 @@ function moduleRoot(root,rel){
   if(!validPath(rel)||! /^[A-Za-z0-9_.\/-]+$/.test(rel))throw Error('Invalid module path: '+rel);
   let p=root;
   for(const part of rel.split('/')){
+    if(/^\.(?:codex|agents)$/i.test(part))throw Error('Protected module path: '+rel);
     p=path.join(p,part);const st=stat(p);
     if(!st?.isDirectory()||st.isSymbolicLink())throw Error('Module must be an existing non-symlink directory: '+rel);
     if(stat(path.join(p,'.git')))throw Error('Nested Git checkout requires separate onboarding: '+rel);
@@ -63,9 +65,9 @@ export function onboardingPlan(dir,{variant,modules=[],packageManager}={}){
   const root=fs.realpathSync(dir);if(!stat(root)?.isDirectory())throw Error('Project directory required');
   if(variant!==undefined&&!variants.includes(variant))throw Error('Unknown variant');
   if(packageManager!==undefined&&!packageManagerNames.includes(packageManager))throw Error('Unknown package manager');
-  if(!Array.isArray(modules)||modules.length>16||new Set(modules).size!==modules.length||modules.includes('.'))throw Error('Select up to 16 distinct non-root modules');
-  const blockers=[],reviews=[];
-  const projectModules=['.',...modules].map(rel=>inspectModule(root,rel,packageManager??null));
+  const selection=selectOnboardingModules(root,modules);
+  const blockers=[],reviews=[...selection.warnings];
+  const projectModules=selection.paths.map(rel=>inspectModule(root,rel,packageManager??null));
   for(const m of projectModules){blockers.push(...m.blockers.map(b=>`${m.path}: ${b}`));if(m.reviewRequired)reviews.push(`Review technology/check selection for ${m.path}`);}
   const existingRules=ruleMarkers.filter(n=>stat(path.join(root,n)));
   if(existingRules.length)reviews.push('Review existing agent rules and CI policy; never overwrite unmanaged instructions');

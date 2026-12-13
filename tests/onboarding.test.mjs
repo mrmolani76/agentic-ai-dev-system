@@ -1,3 +1,4 @@
+import {directoryLinkFixture,fileLinkFixture} from './helpers/link-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -54,15 +55,41 @@ test('existing rulebook and modified managed files block onboarding without over
   fs.unlinkSync(path.join(f.root,'AGENTS.md'));install(f.root);f.write('.opencode/agents/aid-backend.md','keep customization');p=onboardingPlan(f.root);assert.equal(p.state,'blocked');assert.equal(fs.readFileSync(path.join(f.root,'.opencode/agents/aid-backend.md'),'utf8'),'keep customization');
 });
 test('module traversal, duplicates, symlinks, nested repos and protected paths are rejected',t=>{
-  const f=fixture(t);fs.mkdirSync(path.join(f.root,'nested'));f.write('nested/.git','gitdir: somewhere');fs.symlinkSync(f.root,path.join(f.root,'linked'),'dir');
-  for(const modules of [['../other'],['/tmp'],['.ai-agents'],['linked'],['nested'],['a','a']])assert.throws(()=>onboardingPlan(f.root,{modules}));
+  const f=fixture(t);fs.mkdirSync(path.join(f.root,'nested'));f.write('nested/.git','gitdir: somewhere');fs.mkdirSync(path.join(f.root,'.codex'));fs.mkdirSync(path.join(f.root,'.agents'));directoryLinkFixture(f.root,path.join(f.root,'linked'));
+  for(const modules of [['../other'],['/tmp'],['.ai-agents'],['.codex'],['.agents'],['linked'],['nested'],['a','a']])assert.throws(()=>onboardingPlan(f.root,{modules}));
   assert.throws(()=>onboardingCLI(f.root,['plan','--variant','claude','--variant','cursor']));assert.throws(()=>onboardingCLI(f.root,['apply']));
 });
 test('unsafe framework marker and conflicting lockfiles block preparation; generic Composer is not Laravel',t=>{
-  const f=fixture(t);f.write('composer.json','{"require":{"other/library":"*"}}');assert.deepEqual(detectProfiles(f.root),[]);f.write('package-lock.json');f.write('yarn.lock');fs.symlinkSync(path.join(f.root,'composer.json'),path.join(f.root,'package.json'));
+  const f=fixture(t);f.write('composer.json','{"require":{"other/library":"*"}}');assert.deepEqual(detectProfiles(f.root),[]);f.write('package-lock.json');f.write('yarn.lock');fileLinkFixture(path.join(f.root,'composer.json'),path.join(f.root,'package.json'));
   const p=onboardingPlan(f.root);assert.equal(p.state,'blocked');assert.match(p.blockers.join(' '),/Unsafe.*package.json/);assert.match(p.blockers.join(' '),/Conflicting.*lockfiles/);assert.equal(p.modules[0].profiles.length,0);
 });
 test('installed variant cannot be silently switched and unsafe policy blocks preflight',t=>{
   const f=fixture(t);install(f.root,false,'claude');assert.equal(onboardingPlan(f.root,{variant:'cursor'}).state,'blocked');
   const config=JSON.parse(fs.readFileSync(path.join(f.root,'.ai-agents/project.json'),'utf8'));config.githubShipping=true;f.write('.ai-agents/project.json',JSON.stringify(config));assert.equal(onboardingPlan(f.root).state,'blocked');
+});
+
+test('automatic nested module onboarding is read-only with module-specific checks',t=>{
+  const f=fixture(t),agents='# Existing project instructions\r\n';
+  f.write('AGENTS.md',agents);
+  f.write('backend-laravel/composer.json','{"require":{"laravel/framework":"*"}}');f.write('backend-laravel/artisan');
+  f.write('apps/frontend/package.json','{"dependencies":{"nuxt":"*"},"scripts":{"build":"nuxt build"}}');
+  f.write('apps/frontend/pnpm-lock.yaml','lockfile');
+  f.write('node_modules/fake/package.json','{"dependencies":{"nuxt":"*"}}');
+  const p=onboardingPlan(f.root,{variant:'codex'});
+  assert.equal(p.state,'review-required');assert.equal(p.executionAuthorized,false);assert.deepEqual(p.blockers,[]);
+  assert.deepEqual(p.modules.map(m=>m.path),['.','backend-laravel','apps/frontend']);
+  assert.equal(p.modules[1].profiles[0].id,'laravel');assert.equal(p.modules[2].profiles[0].id,'nuxt');
+  assert.ok(p.modules[1].checks.every(c=>c.cwd==='backend-laravel'&&c.warnings.some(w=>w.includes('disposable database'))));
+  assert.ok(p.modules[2].checks.every(c=>c.cwd==='apps/frontend'&&c.argv[0]==='pnpm'));
+  assert.equal(fs.readFileSync(path.join(f.root,'AGENTS.md'),'utf8'),agents);
+  assert.equal(fs.readFileSync(path.join(f.root,'apps/frontend/pnpm-lock.yaml'),'utf8'),'lockfile');
+  assert.equal(fs.existsSync(path.join(f.root,'.ai-agents')),false);
+  assert.deepEqual(onboardingPlan(f.root,{variant:'codex',modules:['apps/frontend']}).modules.map(m=>m.path),['.','apps/frontend']);
+});
+
+test('hard-linked framework marker is rejected independently of symlink privileges',t=>{
+  const f=fixture(t);f.write('original.json','{"dependencies":{"nuxt":"*"}}');
+  fs.linkSync(path.join(f.root,'original.json'),path.join(f.root,'package.json'));
+  const p=onboardingPlan(f.root);assert.equal(p.state,'blocked');assert.match(p.blockers.join(' '),/Unsafe.*package.json/);
+  assert.equal(p.modules[0].profiles.length,0);assert.equal(fs.existsSync(path.join(f.root,'.ai-agents')),false);
 });

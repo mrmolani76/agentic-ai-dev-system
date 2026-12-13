@@ -3,7 +3,7 @@ export const skillsRoot = '.agents';
 export const agentExtension = '.toml';
 
 export function render(name, source, {baseRole = null} = {}) {
-  const match = source.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
+  const match = source.replace(/\r\n/g,'\n').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   if (!match) throw Error('Invalid agent source');
   const description = match[1].match(/^description: (.+)$/m)?.[1];
   if (!description) throw Error('Missing description');
