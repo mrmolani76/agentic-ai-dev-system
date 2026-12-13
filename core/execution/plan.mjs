@@ -3,9 +3,9 @@ export const writerRoles = new Set(['backend','frontend','database','debugger','
 export const finalRoles = ['tester','reviewer','security'];
 const validId = s => typeof s === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(s);
 const str = (s, n=16000) => typeof s === 'string' && s.trim() && s.length <= n;
-const protectedPart = /^(?:\.git|\.ai-agents|\.claude|\.cursor|\.opencode|\.env(?:\..*)?|node_modules|work|AGENTS\.md|CLAUDE\.md|\.gitignore|\.gitmodules|\.npmrc|\.netrc|\.ssh|\.aws|\.github)$/i;
+const protectedPart = /^(?:\.git|\.ai-agents|\.claude|\.cursor|\.opencode|\.codex|\.agents|\.env(?:\..*)?|node_modules|work|AGENTS\.md|CLAUDE\.md|\.gitignore|\.gitmodules|\.npmrc|\.netrc|\.ssh|\.aws|\.github)$/i;
 export function validPath(p) {
-  return typeof p==='string' && p.length>0 && p.length<=512 && !/[\\:\x00-\x1f]/.test(p) && !p.startsWith('/') && p.split('/').every(x=>x && x!=='.' && x!=='..' && !protectedPart.test(x) && !/\.(?:pem|key|p12|pfx)$/i.test(x));
+  return typeof p==='string' && p.length>0 && p.length<=512 && !/[\\:<>"|?*\x00-\x1f\x7f]/.test(p) && !p.startsWith('/') && p.split('/').every(x=>x && x!=='.' && x!=='..' && !/[. ]$/.test(x) && !/^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(x) && !protectedPart.test(x) && !/\.(?:pem|key|p12|pfx)$/i.test(x));
 }
 export function selectRoles(instruction) {
   if(!str(instruction))throw Error('Instruction required');

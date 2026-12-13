@@ -1,6 +1,7 @@
 import {nativeRolePolicy,nativeCustomName,customSource,supervisorSource} from '../core/roles/native.mjs';
-import {assertNoInstallTransaction,installTransaction} from './install-transaction.mjs';
+import {assertNoInstallTransaction,installTransaction,isManagedInstallerPath} from './install-transaction.mjs';
 import {adapter} from '../variants/index.mjs';
+import {assertRuntimeStateLocal} from './runtime-git.mjs';
 import {rulebookTargets,assertDevelopmentPolicy} from './rulebook.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,10 +21,15 @@ function safe(root, rel){
 }
 function readManaged(file){const st=fs.lstatSync(file);if(!st.isFile()||st.nlink!==1||st.size>4*1024*1024)throw Error('Unsafe or oversized managed file: '+path.basename(file));return fs.readFileSync(file);}
 function readManagedJSON(file){const data=readManaged(file);try{return JSON.parse(data.toString('utf8'));}catch{throw Error('Invalid managed JSON: '+path.basename(file));}}
-export function readState(root){return readManagedJSON(safe(root,'.ai-agents/manifest.json'))}
+export function readState(root){
+ const state=readManagedJSON(safe(root,'.ai-agents/manifest.json'));
+ if(!state||!state.files||typeof state.files!=='object'||Array.isArray(state.files)||Object.keys(state.files).length>2000||Object.entries(state.files).some(([rel,digest])=>!isManagedInstallerPath(rel)||typeof digest!=='string'||!/^[a-f0-9]{64}$/.test(digest)))throw Error('Invalid managed-file manifest; review before proceeding');
+ return state;
+}
 export function install(dir, update=false, variant,{preview=false}={}){
  const root=fs.realpathSync(dir); const manifestPath=safe(root,'.ai-agents/manifest.json'); const configPath=safe(root,'.ai-agents/project.json');
  assertNoInstallTransaction(root);
+ assertRuntimeStateLocal(root);
  const old=fs.existsSync(manifestPath)?readState(root):null;
  const selected=variant??old?.variant??'opencode';const target=adapter(selected);
  if(old&&selected!==(old.variant??'opencode'))throw Error('Variant change requires a separate project or migration');
@@ -84,7 +90,7 @@ function assertCustomDirectory(root,target,expected,managed){
 export function status(dir){
  const root=fs.realpathSync(dir);assertNoInstallTransaction(root);const m=readState(root),selected=m.variant??'opencode',target=adapter(selected);
  const policy=nativeRolePolicy(projectConfig(root)),expected=new Set(policy.profiles.map(p=>target.root+'/agents/'+nativeCustomName(p.id)+(target.agentExtension??'.md')));
- const modified=Object.entries(m.files).filter(([rel,digest])=>{const p=safe(root,rel);return !fs.existsSync(p)||hash(fs.readFileSync(p))!==digest}).map(([rel])=>rel);
+ const modified=Object.entries(m.files).filter(([rel,digest])=>{const p=safe(root,rel);return !fs.existsSync(p)||hash(readManaged(p))!==digest}).map(([rel])=>rel);
  // Existing default installations must be updated once to bind their role policy.
  if(m.rolePolicyDigest!==policy.digest)modified.push('.ai-agents/project.json (role policy changed; run update)');
  for(const rel of expected)if(!Object.hasOwn(m.files,rel))modified.push(rel);
