@@ -6,6 +6,7 @@ export function rulebookTargets(variant) {
     case 'opencode': return [canonical];
     case 'claude': return [canonical, { path: '.claude/rules/aid-core.md' }];
     case 'cursor': return [canonical, { path: '.cursor/rules/aid-core.mdc', render: text => '---\ndescription: Agentic AI development safety and workflow rules\nalwaysApply: true\n---\n\n' + text }];
+    case 'codex': return [{ path: 'AGENTS.md', external: true }];
     default: throw Error('Unknown variant: ' + variant);
   }
 }

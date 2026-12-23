@@ -7,10 +7,12 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const cli=fileURLToPath(new URL('../bin/ai-agents.mjs',import.meta.url));
 // No native client, Docker daemon, network transport or real project is used.
-for(const variant of ['opencode','claude','cursor'])test(`${variant}: offline CLI lifecycle and fail-closed execution`,t=>{
+test('CLI help prints the command synopsis',()=>{const result=spawnSync(process.execPath,[cli,'--help'],{encoding:'utf8'});assert.ifError(result.error);assert.equal(result.status,0,result.stderr);assert.match(result.stdout,/^ai-agents init /)});
+for(const variant of ['opencode','claude','cursor','codex'])test(`${variant}: offline CLI lifecycle and fail-closed execution`,t=>{
   const temp=fs.mkdtempSync(path.join(os.tmpdir(),'aid-cli-offline-'));
   t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
   const root=path.join(temp,'project'),home=path.join(temp,'home');fs.mkdirSync(root);fs.mkdirSync(home);
+  if(variant==='codex')fs.writeFileSync(path.join(root,'AGENTS.md'),'# Existing Codex rules\n');
   const env={PATH:process.env.PATH??'',HOME:home,LANG:'C.UTF-8'};
   const run=(...args)=>spawnSync(process.execPath,[cli,...args],{cwd:root,env,encoding:'utf8',timeout:15000});
   const json=(...args)=>{const r=run(...args);assert.ifError(r.error);assert.equal(r.status,0,`${args.join(' ')}: ${r.stderr}`);return JSON.parse(r.stdout);};

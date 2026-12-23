@@ -1,6 +1,6 @@
 # Agentic AI Dev System (v0.4.0)
 
-Development-only reusable agent framework for OpenCode, Claude Code, and Cursor. Fourteen core roles, SQLite workflow/execution (Phases 01–04), plus local preview modules for Phases 05–14 (parallel, memory, repair, verification, approvals, delivery, notifications, model routing, technology profiles). No production credentials or Cloudflare integration.
+Development-only reusable agent framework for OpenCode, Claude Code, Cursor, and a separately reviewed Codex adapter. Fourteen core roles, SQLite workflow/execution (Phases 01–04), plus local preview modules for Phases 05–14 (parallel, memory, repair, verification, approvals, delivery, notifications, model routing, technology profiles). No production credentials or Cloudflare integration.
 
 ## Install
 
@@ -17,7 +17,7 @@ ai-agents start "Analyze this project and propose the next development task"
 
 `start` **proposes** a reviewed execution plan (JSON); it does not launch untracked agents. Register and run with `ai-agents execution create` / `execution run WORK --confirm-isolated` after reviewing writer paths.
 
-`init` installs namespaced `aid-*` agents for the selected variant (`opencode` default, or `--variant claude|cursor`). Project configuration lives in `.ai-agents/project.json`. Keep `.ai-agents/` and generated `work/` local. Permission rules are not an OS sandbox.
+`init` installs namespaced `aid-*` agents for the selected variant (`opencode` default, or `--variant claude|cursor|codex`). Codex installs `.codex/agents/*.toml` and `.agents/skills/`; it requires an existing `AGENTS.md` and never writes that file. Project configuration lives in `.ai-agents/project.json`. Keep `.ai-agents/` and generated `work/` local. Permission rules are not an OS sandbox.
 
 ## Additional commands (Phases 05–14 preview)
 
@@ -60,4 +60,4 @@ The offline regression suite passed 139/139 tests on Node.js 22.16.0, including 
 
 ### Prepare an existing framework for integration
 
-Before `init` or `update`, use the read-only `ai-agents onboard plan --variant claude` (or `opencode` / `cursor`). For a multi-module project, add `--module backend --module frontend` using actual relative module paths. It previews installer changes, reports existing-rule collisions and proposes framework checks for review; it does not install or launch anything. See [framework onboarding](docs/framework-onboarding.md).
+Before `init` or `update`, use the read-only `ai-agents onboard plan --variant claude` (or `opencode` / `cursor` / `codex`). For a multi-module project, add `--module backend --module frontend` using actual relative module paths. When multiple lockfiles exist, choose one explicitly with `--package-manager pnpm` or another detected manager; onboarding preserves all lockfiles. It previews installer changes, reports existing-rule collisions and proposes framework checks for review; it does not install or launch anything. See [framework onboarding](docs/framework-onboarding.md).
