@@ -18,3 +18,13 @@ Each role owns `agents/<role>/agent.md` and two specialized skills under `agents
 - performance: performance-profiling, query-optimization
 - devops: local-environment, ci-validation
 - documentation: technical-documentation, work-reporting
+
+## Planning and management specialists
+
+- task-planner: dependency-planning, acceptance-mapping
+- issue-manager: issue-triage, issue-drafting
+- pr-manager: change-summary, pr-readiness
+- agent-evaluator: evidence-audit, result-scoring
+- workflow-optimizer: workflow-analysis, optimization-proposal
+
+Read-only advisory roles; remote issue and PR publication remains separately authorized. Runtime compatibility must be verified before merge.
