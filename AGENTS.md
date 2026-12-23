@@ -21,6 +21,6 @@
 - The full tracker, agent execution and approval enforcement are separate implementation phases. Do not pretend unavailable features are running; report gaps explicitly.
 
 ## Role and verification contract
-- Use the existing 14 core agents and their namespaced skills; load relevant skills before tasks. Do not invent agents or bypass their role restrictions.
+- Use the registered core agents and their namespaced skills; load relevant skills before tasks. Do not invent agents or bypass their role restrictions.
 - Results include `workId`, `taskId`, `role`, `status`, `summary`, `changedFiles`, `evidence`, `findings`, `blockers`, `nextSteps`.
 - A passed result requires observed evidence and no blockers. Supervisor verifies independent gates and reports remaining limitations. Actual shipping requires fresh scope-specific approval outside the agent execution flow.
