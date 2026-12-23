@@ -55,3 +55,13 @@ These roles are read-only advisors; implementation is assigned to existing autho
 - flutter: widget-review, platform-review
 
 Read-only technology advisors; select only when scoped project evidence identifies the technology. Runtime verification pending.
+
+## Advanced testing specialists
+
+- tdd: red-green-refactor, test-contracts
+- e2e-testing: journey-mapping, e2e-evidence
+- api-testing: contract-testing, negative-testing
+- regression-testing: impact-analysis, regression-selection
+- accessibility-testing: accessibility-audit, assistive-testing
+
+Read-only test planning and evidence review; independent Tester executes authorized checks. Runtime verification pending.
