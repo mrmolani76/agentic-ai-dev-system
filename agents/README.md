@@ -40,3 +40,18 @@ Read-only advisory roles; remote issue and PR publication remains separately aut
 - technical-debt: debt-inventory, debt-prioritization
 
 These roles are read-only advisors; implementation is assigned to existing authorized writers. Runtime verification pending.
+
+## Technology specialists
+
+- laravel: architecture-review, security-review
+- php: language-review, compatibility-review
+- nuxt: ssr-review, integration-review
+- vue: component-review, reactivity-review
+- typescript: type-review, contract-review
+- node-js: service-review, runtime-review
+- react: component-review, state-review
+- next-js: rendering-review, routing-review
+- python: language-review, service-review
+- flutter: widget-review, platform-review
+
+Read-only technology advisors; select only when scoped project evidence identifies the technology. Runtime verification pending.
