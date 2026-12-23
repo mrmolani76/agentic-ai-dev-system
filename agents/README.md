@@ -28,3 +28,15 @@ Each role owns `agents/<role>/agent.md` and two specialized skills under `agents
 - workflow-optimizer: workflow-analysis, optimization-proposal
 
 Read-only advisory roles; remote issue and PR publication remains separately authorized. Runtime compatibility must be verified before merge.
+
+## Code quality specialists
+
+- code-explorer: code-mapping, dependency-tracing
+- code-simplifier: complexity-analysis, simplification-plan
+- refactor: refactor-planning, behavior-preservation
+- build-error-resolver: build-diagnosis, repair-proposal
+- dependency-manager: dependency-audit, upgrade-planning
+- silent-failure-hunter: error-path-audit, failure-evidence
+- technical-debt: debt-inventory, debt-prioritization
+
+These roles are read-only advisors; implementation is assigned to existing authorized writers. Runtime verification pending.

@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 
-export const coreRoles=Object.freeze('supervisor analyst architect ui-ux backend frontend database tester debugger reviewer security performance devops documentation task-planner issue-manager pr-manager agent-evaluator workflow-optimizer'.split(' '));
+export const coreRoles=Object.freeze('supervisor analyst architect ui-ux backend frontend database tester debugger reviewer security performance devops documentation task-planner issue-manager pr-manager agent-evaluator workflow-optimizer code-explorer code-simplifier refactor build-error-resolver dependency-manager silent-failure-hunter technical-debt'.split(' '));
 const bases=new Set(['ui-ux','performance']);
 const mandatory=['analyst','architect','tester','reviewer','security'];
 const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
