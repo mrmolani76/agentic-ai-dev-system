@@ -75,3 +75,12 @@ Read-only test planning and evidence review; independent Tester executes authori
 - cross-platform: platform-audit, compatibility-planning
 
 Read-only development advisors; no deployment, production access or cloud mutations. Runtime verification pending.
+
+## Business and product specialists
+
+- seo: crawlability-review, metadata-review
+- product: requirement-discovery, feature-prioritization
+- specification-miner: behavior-extraction, specification-mapping
+- knowledge: knowledge-indexing, documentation-audit
+
+Read-only advisors; no publishing, remote mutations or unapproved scope changes. Runtime verification pending.
