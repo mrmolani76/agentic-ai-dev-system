@@ -65,3 +65,13 @@ Read-only technology advisors; select only when scoped project evidence identifi
 - accessibility-testing: accessibility-audit, assistive-testing
 
 Read-only test planning and evidence review; independent Tester executes authorized checks. Runtime verification pending.
+
+## Infrastructure specialists
+
+- docker: container-review, local-compose-review
+- deployment: release-readiness, rollback-planning
+- cloud: architecture-review, cloud-risk-review
+- monitoring: telemetry-review, alert-planning
+- cross-platform: platform-audit, compatibility-planning
+
+Read-only development advisors; no deployment, production access or cloud mutations. Runtime verification pending.
